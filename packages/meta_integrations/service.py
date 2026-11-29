@@ -9,8 +9,8 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import select, text
+from sqlalchemy.orm import Session, sessionmaker
 
 from database.models import AuditLog, Client, MetaConnectedAsset, MetaConnection, MetaWebhookEvent
 from packages.auth.jwt import decode_hs256_token, encode_hs256_token, resolve_jwt_secret
@@ -23,6 +23,7 @@ from packages.meta_integrations.capabilities import (
 )
 from packages.meta_integrations.client import MetaGraphClient
 from packages.meta_integrations.contracts import (
+    GlobalMetaWebhookReceipt,
     MetaCapabilitiesView,
     MetaConnectedAssetView,
     MetaConnectionView,
@@ -42,6 +43,7 @@ from packages.shared.enums import (
 )
 from packages.shared.errors import MetuseError, NotFoundError
 from packages.shared.scrubbing import scrub_secrets
+from packages.tenancy.db import rls_transaction
 
 
 def _connection_view(row: MetaConnection, *, has_secret: bool = True) -> MetaConnectionView:
@@ -745,16 +747,13 @@ class MetaConnectionService:
             status_code=403,
         )
 
-    def ingest_webhook(
+    def verify_and_parse_webhook_payload(
         self,
-        session: Session,
         *,
-        workspace_id: UUID,
         raw_body: bytes,
         headers: dict[str, str],
-        request_id: UUID | None = None,
-    ) -> MetaWebhookReceipt:
-        """Verify X-Hub-Signature-256 HMAC, deduplicate event, and handle revocations."""
+    ) -> dict[str, Any]:
+        """Verify X-Hub-Signature-256 HMAC and decode JSON payload (fails closed)."""
         app_secret = self._settings.meta_app_secret.get_secret_value().strip()
         if not app_secret:
             if not self._settings.is_dev_env():
@@ -785,7 +784,82 @@ class MetaConnectionService:
                 code=ErrorCode.BAD_REQUEST,
                 status_code=400,
             ) from exc
+        if not isinstance(payload, dict):
+            raise MetuseError(
+                "Meta webhook payload must be a JSON object",
+                code=ErrorCode.BAD_REQUEST,
+                status_code=400,
+            )
+        return payload
 
+    @staticmethod
+    def extract_webhook_asset_ids(payload: dict[str, Any]) -> list[str]:
+        """Extract external Meta asset/account IDs from standard entry[] or flat webhook JSON."""
+        found: list[str] = []
+        seen: set[str] = set()
+
+        def _add(val: Any) -> None:
+            cleaned = str(val or "").strip()
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                found.append(cleaned)
+
+        _add(payload.get("external_asset_id"))
+        entries = payload.get("entry")
+        if isinstance(entries, list):
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                _add(entry.get("id"))
+                _add(entry.get("uid"))
+        return found
+
+    @staticmethod
+    def extract_webhook_event_field(payload: dict[str, Any]) -> str:
+        """Extract webhook event field from flat payload or Meta's entry[].changes[].field."""
+        direct = str(payload.get("field") or "").strip()
+        if direct:
+            return direct
+        entries = payload.get("entry")
+        if isinstance(entries, list):
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    continue
+                changes = entry.get("changes")
+                if isinstance(changes, list):
+                    for change in changes:
+                        if isinstance(change, dict) and change.get("field"):
+                            return str(change["field"]).strip()
+        return "unknown"
+
+    def ingest_webhook(
+        self,
+        session: Session,
+        *,
+        workspace_id: UUID,
+        raw_body: bytes,
+        headers: dict[str, str],
+        request_id: UUID | None = None,
+    ) -> MetaWebhookReceipt:
+        """Verify X-Hub-Signature-256 HMAC, deduplicate event, and handle revocations."""
+        payload = self.verify_and_parse_webhook_payload(raw_body=raw_body, headers=headers)
+        return self._ingest_verified_webhook_for_workspace(
+            session,
+            workspace_id=workspace_id,
+            raw_body=raw_body,
+            payload=payload,
+            request_id=request_id,
+        )
+
+    def _ingest_verified_webhook_for_workspace(
+        self,
+        session: Session,
+        *,
+        workspace_id: UUID,
+        raw_body: bytes,
+        payload: dict[str, Any],
+        request_id: UUID | None = None,
+    ) -> MetaWebhookReceipt:
         event_id = str(payload.get("event_id") or hashlib.sha256(raw_body).hexdigest()[:32]).strip()
         existing = session.execute(
             select(MetaWebhookEvent).where(
@@ -804,12 +878,12 @@ class MetaConnectionService:
             )
 
         object_type = str(payload.get("object") or "instagram")
-        event_field = str(payload.get("field") or "unknown")
+        event_field = self.extract_webhook_event_field(payload)
+        target_asset_ids = set(self.extract_webhook_asset_ids(payload))
         affected: list[UUID] = []
 
         # Handle permission revocation / deauthorization events -> mark reconnect_required
         if object_type == "permissions" or event_field in {"deauthorize", "revoked", "asset_moved"}:
-            target_asset_id = str(payload.get("external_asset_id") or "").strip()
             active_conns = (
                 session.execute(
                     select(MetaConnection).where(
@@ -824,7 +898,7 @@ class MetaConnectionService:
                 all_ids = (
                     set(conn.instagram_account_ids) | set(conn.page_ids) | set(conn.ad_account_ids)
                 )
-                if not target_asset_id or target_asset_id in all_ids:
+                if not target_asset_ids or bool(target_asset_ids & all_ids):
                     self.mark_reconnect_required(
                         session,
                         workspace_id=workspace_id,
@@ -868,4 +942,62 @@ class MetaConnectionService:
             deduplicated=False,
             provider_event_id=event_id,
             affected_connection_ids=affected,
+        )
+
+    def ingest_global_webhook(
+        self,
+        session_factory: sessionmaker[Session],
+        *,
+        raw_body: bytes,
+        headers: dict[str, str],
+        request_id: UUID | None = None,
+    ) -> GlobalMetaWebhookReceipt:
+        """Verify app-level Meta webhook, resolve owning workspaces via RLS-safe lookup, fan out."""
+        payload = self.verify_and_parse_webhook_payload(raw_body=raw_body, headers=headers)
+        event_id = str(payload.get("event_id") or hashlib.sha256(raw_body).hexdigest()[:32]).strip()
+        asset_ids = self.extract_webhook_asset_ids(payload)
+        if not asset_ids:
+            return GlobalMetaWebhookReceipt(
+                accepted=True,
+                provider_event_id=event_id,
+                routed_workspace_count=0,
+                deduplicated_count=0,
+                affected_connection_ids=[],
+            )
+
+        with rls_transaction(session_factory, user_id=None, workspace_id=None) as lookup_session:
+            rows = lookup_session.execute(
+                text(
+                    "SELECT workspace_id "
+                    "FROM public.lookup_meta_asset_workspaces(CAST(:asset_ids AS text[]))"
+                ),
+                {"asset_ids": asset_ids},
+            ).all()
+            workspace_ids = [
+                row[0] if isinstance(row[0], UUID) else UUID(str(row[0]))
+                for row in rows
+                if row[0] is not None
+            ]
+
+        deduplicated_count = 0
+        affected_all: list[UUID] = []
+        for ws_id in workspace_ids:
+            with rls_transaction(session_factory, user_id=None, workspace_id=ws_id) as ws_session:
+                receipt = self._ingest_verified_webhook_for_workspace(
+                    ws_session,
+                    workspace_id=ws_id,
+                    raw_body=raw_body,
+                    payload=payload,
+                    request_id=request_id,
+                )
+                if receipt.deduplicated:
+                    deduplicated_count += 1
+                affected_all.extend(receipt.affected_connection_ids)
+
+        return GlobalMetaWebhookReceipt(
+            accepted=True,
+            provider_event_id=event_id,
+            routed_workspace_count=len(workspace_ids),
+            deduplicated_count=deduplicated_count,
+            affected_connection_ids=affected_all,
         )

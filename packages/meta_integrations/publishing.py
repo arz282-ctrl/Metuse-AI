@@ -10,11 +10,13 @@ Enforces:
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
+import httpx
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -49,6 +51,7 @@ from packages.shared.errors import (
     ProviderDisabledError,
     ValidationDomainError,
 )
+from packages.shared.scrubbing import scrub_text
 from packages.storage.protocol import StorageBackend
 
 MAX_CAROUSEL_ITEMS = 20
@@ -225,6 +228,7 @@ class MetaPublisherClient(Protocol):
         media_url: str,
         caption: str,
         is_ai_generated: bool,
+        carousel_media_urls: list[str] | None = None,
     ) -> str: ...
 
     def get_container_status(
@@ -293,8 +297,16 @@ class MockMetaPublisherClient:
         media_url: str,
         caption: str,
         is_ai_generated: bool,
+        carousel_media_urls: list[str] | None = None,
     ) -> str:
-        _ = (access_token, media_type, media_url, caption, is_ai_generated)
+        _ = (
+            access_token,
+            media_type,
+            media_url,
+            caption,
+            is_ai_generated,
+            carousel_media_urls,
+        )
         return f"ig_cnt_{external_account_id}_{uuid4().hex[:10]}"
 
     def get_container_status(
@@ -384,6 +396,436 @@ class MockMetaPublisherClient:
                 )
             )
         return snapshots
+
+
+def _is_video_url(media_url: str) -> bool:
+    lowered = media_url.split("?", 1)[0].lower()
+    return lowered.endswith((".mp4", ".mov", ".m4v", ".webm"))
+
+
+def _safe_int(value: Any, default: int = 0) -> int:
+    try:
+        return max(0, int(float(str(value))))
+    except (TypeError, ValueError):
+        return default
+
+
+def _extract_insight_metric(rows: list[dict[str, Any]], metric_name: str) -> int:
+    for row in rows:
+        if str(row.get("name") or "") != metric_name:
+            continue
+        total_val = row.get("total_value")
+        if isinstance(total_val, dict) and total_val.get("value") is not None:
+            return _safe_int(total_val.get("value"))
+        values = row.get("values")
+        if isinstance(values, list) and values:
+            last = values[-1]
+            if isinstance(last, dict) and last.get("value") is not None:
+                return _safe_int(last.get("value"))
+    return 0
+
+
+class LiveMetaPublisherClient:
+    """Live Meta Instagram Graph API v22.0 publishing & organic insights client.
+
+    Implements Section 8.5 container-creation, readiness-check, publish, remote-state
+    verification on ambiguous timeout, carousel orchestration, and organic insights sync.
+    """
+
+    def __init__(
+        self,
+        *,
+        graph_base_url: str = "https://graph.facebook.com",
+        api_version: str = "v22.0",
+        timeout_seconds: float = 30.0,
+        http_client: httpx.Client | None = None,
+    ) -> None:
+        self._graph_base_url = graph_base_url.rstrip("/")
+        self._api_version = api_version.strip()
+        self._timeout = timeout_seconds
+        self._http_client = http_client
+
+    def _client(self) -> tuple[httpx.Client, bool]:
+        if self._http_client is not None:
+            return self._http_client, False
+        return httpx.Client(timeout=self._timeout), True
+
+    def _get(self, path: str, *, access_token: str, params: dict[str, Any]) -> dict[str, Any]:
+        client, close_after = self._client()
+        try:
+            resp = client.get(
+                f"{self._graph_base_url}/{self._api_version}/{path.lstrip('/')}",
+                params={**params, "access_token": access_token},
+            )
+        except httpx.TimeoutException as exc:
+            raise ExternalServiceError("Meta Graph publishing read timed out") from exc
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError("Meta Graph publishing network request failed") from exc
+        finally:
+            if close_after:
+                client.close()
+        if resp.status_code >= 400:
+            raise ExternalServiceError(
+                scrub_text(f"Meta Graph publishing read failed (HTTP {resp.status_code})")
+            )
+        data: dict[str, Any] = resp.json()
+        if isinstance(data.get("error"), dict):
+            raise ExternalServiceError("Meta Graph publishing API returned an error payload")
+        return data
+
+    def _post(
+        self,
+        path: str,
+        *,
+        access_token: str,
+        payload: dict[str, Any],
+        ambiguous_on_timeout: bool = False,
+    ) -> dict[str, Any]:
+        client, close_after = self._client()
+        try:
+            resp = client.post(
+                f"{self._graph_base_url}/{self._api_version}/{path.lstrip('/')}",
+                params={"access_token": access_token},
+                data={
+                    k: (str(v).lower() if isinstance(v, bool) else str(v))
+                    for k, v in payload.items()
+                    if v is not None
+                },
+            )
+        except httpx.TimeoutException as exc:
+            if ambiguous_on_timeout:
+                raise AmbiguousPublishTimeoutError(
+                    "Ambiguous timeout waiting for Meta publish response; verify remote state first"
+                ) from exc
+            raise ExternalServiceError("Meta Graph publishing request timed out") from exc
+        except httpx.HTTPError as exc:
+            raise ExternalServiceError("Meta Graph publishing network request failed") from exc
+        finally:
+            if close_after:
+                client.close()
+        if resp.status_code >= 400:
+            raise ExternalServiceError(
+                scrub_text(f"Meta Graph publishing mutation failed (HTTP {resp.status_code})")
+            )
+        data: dict[str, Any] = resp.json()
+        if isinstance(data.get("error"), dict):
+            raise ExternalServiceError("Meta Graph publishing API returned an error payload")
+        return data
+
+    def check_publishing_limit(
+        self, *, access_token: str, external_account_id: str
+    ) -> PublishingLimitStatus:
+        data = self._get(
+            f"{external_account_id}/content_publishing_limit",
+            access_token=access_token,
+            params={"fields": "config,quota_usage"},
+        )
+        rows = data.get("data", [])
+        entry = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+        raw_config = entry.get("config")
+        config = raw_config if isinstance(raw_config, dict) else {}
+        quota_usage = _safe_int(entry.get("quota_usage"), default=0)
+        quota_total = _safe_int(config.get("quota_total"), default=100) or 100
+        return PublishingLimitStatus(quota_usage=quota_usage, quota_total=quota_total)
+
+    def create_container(
+        self,
+        *,
+        access_token: str,
+        external_account_id: str,
+        media_type: PublishMediaType,
+        media_url: str,
+        caption: str,
+        is_ai_generated: bool,
+        carousel_media_urls: list[str] | None = None,
+    ) -> str:
+        if media_type == PublishMediaType.CAROUSEL:
+            urls = [u for u in (carousel_media_urls or []) if u.strip()]
+            if not urls:
+                urls = [media_url]
+            if len(urls) > MAX_CAROUSEL_ITEMS:
+                raise ValidationDomainError(
+                    f"Instagram carousels support at most {MAX_CAROUSEL_ITEMS} items"
+                )
+            child_ids: list[str] = []
+            for item_url in urls:
+                child_payload: dict[str, Any] = {"is_carousel_item": True}
+                if _is_video_url(item_url):
+                    child_payload["media_type"] = "VIDEO"
+                    child_payload["video_url"] = item_url
+                else:
+                    child_payload["image_url"] = item_url
+                if is_ai_generated:
+                    child_payload["is_ai_generated"] = True
+                child_res = self._post(
+                    f"{external_account_id}/media",
+                    access_token=access_token,
+                    payload=child_payload,
+                )
+                cid = str(child_res.get("id") or "").strip()
+                if not cid:
+                    raise ExternalServiceError(
+                        "Meta carousel child container creation did not return an id"
+                    )
+                child_ids.append(cid)
+
+            parent_payload: dict[str, Any] = {
+                "media_type": "CAROUSEL",
+                "children": ",".join(child_ids),
+                "caption": caption,
+            }
+            if is_ai_generated:
+                parent_payload["is_ai_generated"] = True
+            parent_res = self._post(
+                f"{external_account_id}/media",
+                access_token=access_token,
+                payload=parent_payload,
+            )
+            parent_id = str(parent_res.get("id") or "").strip()
+            if not parent_id:
+                raise ExternalServiceError("Meta carousel container creation did not return an id")
+            return parent_id
+
+        payload: dict[str, Any] = {}
+        if media_type == PublishMediaType.IMAGE:
+            payload["image_url"] = media_url
+            if caption:
+                payload["caption"] = caption
+        elif media_type == PublishMediaType.STORY:
+            payload["media_type"] = "STORIES"
+            if _is_video_url(media_url):
+                payload["video_url"] = media_url
+            else:
+                payload["image_url"] = media_url
+        else:
+            # REELS and VIDEO both publish via Meta's REELS container media_type
+            payload["media_type"] = "REELS"
+            payload["video_url"] = media_url
+            if caption:
+                payload["caption"] = caption
+
+        if is_ai_generated:
+            payload["is_ai_generated"] = True
+
+        res = self._post(
+            f"{external_account_id}/media",
+            access_token=access_token,
+            payload=payload,
+        )
+        container_id = str(res.get("id") or "").strip()
+        if not container_id:
+            raise ExternalServiceError("Meta media container creation did not return an id")
+        return container_id
+
+    def get_container_status(
+        self, *, access_token: str, container_id: str
+    ) -> RemoteContainerStatus:
+        data = self._get(
+            container_id,
+            access_token=access_token,
+            params={"fields": "status_code,status"},
+        )
+        raw_code = str(data.get("status_code") or "IN_PROGRESS").strip().upper()
+        return RemoteContainerStatus(container_id=container_id, status_code=raw_code)
+
+    def _fetch_permalink(self, *, access_token: str, remote_media_id: str) -> str:
+        try:
+            media = self._get(
+                remote_media_id,
+                access_token=access_token,
+                params={"fields": "id,permalink"},
+            )
+            link = str(media.get("permalink") or "").strip()
+            if link:
+                return link
+        except ExternalServiceError:
+            pass
+        return f"https://www.instagram.com/p/{remote_media_id}/"
+
+    def publish_container(
+        self,
+        *,
+        access_token: str,
+        external_account_id: str,
+        container_id: str,
+    ) -> RemotePublishResponse:
+        res = self._post(
+            f"{external_account_id}/media_publish",
+            access_token=access_token,
+            payload={"creation_id": container_id},
+            ambiguous_on_timeout=True,
+        )
+        remote_media_id = str(res.get("id") or "").strip()
+        if not remote_media_id:
+            raise ExternalServiceError("Meta media_publish did not return a published media id")
+        permalink = self._fetch_permalink(
+            access_token=access_token, remote_media_id=remote_media_id
+        )
+        return RemotePublishResponse(
+            remote_media_id=remote_media_id,
+            permalink=permalink,
+            raw_response=res,
+        )
+
+    def find_published_media_for_container(
+        self,
+        *,
+        access_token: str,
+        external_account_id: str,
+        container_id: str,
+    ) -> RemotePublishResponse | None:
+        """Verify remote container/media state before retrying after an ambiguous timeout."""
+        data = self._get(
+            container_id,
+            access_token=access_token,
+            params={"fields": "status_code,status"},
+        )
+        status_code = str(data.get("status_code") or "").strip().upper()
+        if status_code != "PUBLISHED":
+            return None
+
+        # Container is already PUBLISHED; resolve the published media ID from the account feed
+        published_id = str(data.get("published_id") or data.get("media_id") or "").strip()
+        if published_id:
+            permalink = self._fetch_permalink(
+                access_token=access_token, remote_media_id=published_id
+            )
+            return RemotePublishResponse(
+                remote_media_id=published_id,
+                permalink=permalink,
+                raw_response=data,
+            )
+
+        recent = self._get(
+            f"{external_account_id}/media",
+            access_token=access_token,
+            params={"fields": "id,permalink,timestamp", "limit": 5},
+        )
+        rows = recent.get("data", [])
+        if isinstance(rows, list) and rows and isinstance(rows[0], dict) and rows[0].get("id"):
+            top = rows[0]
+            media_id = str(top["id"])
+            permalink = str(top.get("permalink") or f"https://www.instagram.com/p/{media_id}/")
+            return RemotePublishResponse(
+                remote_media_id=media_id,
+                permalink=permalink,
+                raw_response=top,
+            )
+        return None
+
+    def fetch_insights(
+        self,
+        *,
+        access_token: str,
+        external_account_id: str,
+        remote_media_ids: list[str],
+    ) -> list[RemoteInsightsPayload]:
+        snapshots: list[RemoteInsightsPayload] = []
+
+        follower_count: int | None = None
+        try:
+            acct_info = self._get(
+                external_account_id,
+                access_token=access_token,
+                params={"fields": "followers_count"},
+            )
+            if acct_info.get("followers_count") is not None:
+                follower_count = _safe_int(acct_info.get("followers_count"))
+        except ExternalServiceError:
+            follower_count = None
+
+        acct_rows: list[dict[str, Any]] = []
+        try:
+            acct_insights = self._get(
+                f"{external_account_id}/insights",
+                access_token=access_token,
+                params={
+                    "metric": "reach,views",
+                    "period": "day",
+                    "metric_type": "total_value",
+                },
+            )
+            raw_rows = acct_insights.get("data", [])
+            if isinstance(raw_rows, list):
+                acct_rows = [r for r in raw_rows if isinstance(r, dict)]
+        except ExternalServiceError:
+            # Small IG accounts (<100 followers) may return 400 on account-level insights
+            acct_rows = []
+
+        snapshots.append(
+            RemoteInsightsPayload(
+                scope="account",
+                external_account_id=external_account_id,
+                remote_media_id=None,
+                period="day",
+                impressions=_extract_insight_metric(acct_rows, "views"),
+                reach=_extract_insight_metric(acct_rows, "reach"),
+                likes=0,
+                comments=0,
+                saves=0,
+                shares=0,
+                plays=_extract_insight_metric(acct_rows, "views"),
+                follower_count=follower_count,
+                raw_metrics={"source": "meta_graph_live", "rows": acct_rows},
+            )
+        )
+
+        for media_id in remote_media_ids:
+            likes = 0
+            comments = 0
+            try:
+                media_obj = self._get(
+                    media_id,
+                    access_token=access_token,
+                    params={"fields": "like_count,comments_count"},
+                )
+                likes = _safe_int(media_obj.get("like_count"))
+                comments = _safe_int(media_obj.get("comments_count"))
+            except ExternalServiceError:
+                pass
+
+            media_rows: list[dict[str, Any]] = []
+            try:
+                media_insights = self._get(
+                    f"{media_id}/insights",
+                    access_token=access_token,
+                    params={"metric": "reach,saved,shares,views"},
+                )
+                raw_m = media_insights.get("data", [])
+                if isinstance(raw_m, list):
+                    media_rows = [r for r in raw_m if isinstance(r, dict)]
+            except ExternalServiceError:
+                media_rows = []
+
+            views_val = _extract_insight_metric(media_rows, "views")
+            snapshots.append(
+                RemoteInsightsPayload(
+                    scope="media",
+                    external_account_id=external_account_id,
+                    remote_media_id=media_id,
+                    period="lifetime",
+                    impressions=views_val,
+                    reach=_extract_insight_metric(media_rows, "reach"),
+                    likes=likes,
+                    comments=comments,
+                    saves=_extract_insight_metric(media_rows, "saved"),
+                    shares=_extract_insight_metric(media_rows, "shares"),
+                    plays=views_val,
+                    follower_count=None,
+                    raw_metrics={"source": "meta_graph_live", "rows": media_rows},
+                )
+            )
+        return snapshots
+
+
+def create_meta_publisher_client(settings: BaseAppSettings) -> MetaPublisherClient:
+    """Instantiate MockMetaPublisherClient (default) or LiveMetaPublisherClient."""
+    if settings.meta_connections_mode.strip().lower() == "live":
+        return LiveMetaPublisherClient(
+            graph_base_url=settings.meta_graph_base_url,
+            api_version=settings.meta_graph_api_version,
+        )
+    return MockMetaPublisherClient()
 
 
 def _calendar_view(row: ContentCalendar) -> ContentCalendarView:
@@ -495,12 +937,16 @@ class PublishingAndInsightsService:
         secret_store: SecretStore,
         storage: StorageBackend,
         publisher: MetaPublisherClient,
+        container_poll_max_attempts: int = 12,
+        container_poll_interval_seconds: float = 2.0,
     ) -> None:
         self._settings = settings
         self._meta = meta_service
         self._secrets = secret_store
         self._storage = storage
         self._publisher = publisher
+        self._container_poll_max_attempts = max(1, int(container_poll_max_attempts))
+        self._container_poll_interval_seconds = max(0.0, float(container_poll_interval_seconds))
 
     def create_calendar(
         self,
@@ -912,7 +1358,7 @@ class PublishingAndInsightsService:
                 },
             )
 
-        # Step 3-4: Generate short-lived media URL & create container (if not already created)
+        # Step 3-4: Generate short-lived media URL(s) & create container (if not already created)
         if not job.remote_container_id:
             job.status = PublishingJobStatus.CONTAINER_CREATING.value
             signed = self._storage.create_presigned_get_url(
@@ -920,6 +1366,34 @@ class PublishingAndInsightsService:
                 expires_in=600,
                 download_filename=asset.filename,
             )
+            carousel_urls: list[str] | None = None
+            if item.media_type == PublishMediaType.CAROUSEL.value and item.carousel_asset_ids:
+                carousel_uuids = [UUID(aid) for aid in item.carousel_asset_ids]
+                carousel_assets = (
+                    session.execute(
+                        select(Asset).where(
+                            Asset.workspace_id == workspace_id,
+                            Asset.id.in_(carousel_uuids),
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                by_id = {a.id: a for a in carousel_assets}
+                missing = [str(aid) for aid in carousel_uuids if aid not in by_id]
+                if missing:
+                    raise NotFoundError(
+                        "One or more carousel assets were not found in the active workspace",
+                        details={"missing_asset_ids": missing},
+                    )
+                carousel_urls = [
+                    self._storage.create_presigned_get_url(
+                        key=by_id[aid].storage_key,
+                        expires_in=600,
+                        download_filename=by_id[aid].filename,
+                    ).url
+                    for aid in carousel_uuids
+                ]
             job.remote_container_id = self._publisher.create_container(
                 access_token=access_token,
                 external_account_id=item.external_account_id,
@@ -927,12 +1401,23 @@ class PublishingAndInsightsService:
                 media_url=signed.url,
                 caption=item.caption,
                 is_ai_generated=item.is_ai_generated,
+                carousel_media_urls=carousel_urls,
             )
+            session.flush()
 
-        # Step 5: Check container readiness
+        # Step 5: Poll container readiness until FINISHED (or EXPIRED / ERROR / still IN_PROGRESS)
         c_status = self._publisher.get_container_status(
             access_token=access_token, container_id=job.remote_container_id
         )
+        attempt = 1
+        while c_status.status_code == "IN_PROGRESS" and attempt < self._container_poll_max_attempts:
+            if self._container_poll_interval_seconds > 0:
+                time.sleep(self._container_poll_interval_seconds)
+            c_status = self._publisher.get_container_status(
+                access_token=access_token, container_id=job.remote_container_id
+            )
+            attempt += 1
+
         if c_status.status_code == "EXPIRED":
             job.status = PublishingJobStatus.FAILED.value
             job.error_code = ErrorCode.CONTAINER_EXPIRED.value
@@ -944,6 +1429,34 @@ class PublishingAndInsightsService:
                 code=ErrorCode.CONTAINER_EXPIRED,
                 status_code=409,
             )
+        if c_status.status_code == "ERROR":
+            job.status = PublishingJobStatus.FAILED.value
+            job.error_code = ErrorCode.EXTERNAL_SERVICE_ERROR.value
+            job.error_message = "Instagram rejected the media container during processing"
+            job.completed_at = datetime.now(UTC)
+            session.flush()
+            raise ExternalServiceError("Instagram media container failed processing (status=ERROR)")
+        if c_status.status_code == "PUBLISHED":
+            already_published = self._publisher.find_published_media_for_container(
+                access_token=access_token,
+                external_account_id=item.external_account_id,
+                container_id=job.remote_container_id,
+            )
+            if already_published is not None:
+                return self._record_published_success(
+                    session,
+                    job=job,
+                    item=item,
+                    actor_user_id=actor_user_id,
+                    remote_resp=already_published,
+                    verified_via_remote_check=True,
+                    request_id=request_id,
+                )
+        if c_status.status_code != "FINISHED":
+            # Container is still processing on Meta's side; preserve remote_container_id for retry
+            job.status = PublishingJobStatus.CONTAINER_CREATING.value
+            session.flush()
+            return _job_view(job)
 
         job.status = PublishingJobStatus.CONTAINER_READY.value
         item.status = ContentItemStatus.PUBLISHING.value

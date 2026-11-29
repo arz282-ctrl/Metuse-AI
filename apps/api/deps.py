@@ -36,12 +36,12 @@ from packages.meta_integrations import (
     MetaConnectionService,
     MetaGraphClient,
     MetaPublisherClient,
-    MockMetaPublisherClient,
     PublishingAndInsightsService,
     SecretStore,
     create_capi_client,
     create_meta_ads_client,
     create_meta_graph_client,
+    create_meta_publisher_client,
 )
 from packages.muse_adapter import MuseAdapter, create_muse_adapter
 from packages.shared.config import BaseAppSettings
@@ -220,6 +220,20 @@ class AppContainer:
         ):
             resolved_storage = S3StorageBackend.from_settings(settings)
         else:
+            if not settings.is_dev_env():
+                if settings.meta_connections_mode.strip().lower() == "live":
+                    raise RuntimeError(
+                        "Persistent S3 storage (S3_ACCESS_KEY and S3_SECRET_KEY) is required "
+                        "when META_CONNECTIONS_MODE=live (Meta Graph requires publicly reachable "
+                        "signed media URLs)"
+                    )
+                print(
+                    "WARNING: S3_ACCESS_KEY/S3_SECRET_KEY are not set; using in-memory object "
+                    "storage that vanishes on restart. Configure Supabase Storage S3 credentials "
+                    "for any deployed environment.",
+                    file=sys.stderr,
+                    flush=True,
+                )
             resolved_storage = InMemoryStorageBackend(
                 bucket=settings.s3_bucket,
                 public_endpoint_url=settings.get_s3_public_endpoint_url(),
@@ -274,7 +288,7 @@ class AppContainer:
             graph_client=resolved_meta_client,
             secret_store=resolved_secret_store,
         )
-        resolved_publisher = publisher_client or MockMetaPublisherClient()
+        resolved_publisher = publisher_client or create_meta_publisher_client(settings)
         resolved_publishing_service = PublishingAndInsightsService(
             settings=settings,
             meta_service=resolved_meta_service,
@@ -288,6 +302,7 @@ class AppContainer:
             meta_service=resolved_meta_service,
             secret_store=resolved_secret_store,
             ads_client=resolved_ads_client,
+            storage=resolved_storage,
         )
         resolved_capi_client = capi_client or create_capi_client(settings)
         resolved_capi_service = CapiService(

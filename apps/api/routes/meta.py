@@ -20,6 +20,7 @@ from apps.api.deps import (
 )
 from packages.auth import require_permission
 from packages.meta_integrations.contracts import (
+    GlobalMetaWebhookReceipt,
     MetaCapabilitiesView,
     MetaConnectedAssetView,
     MetaConnectionView,
@@ -367,3 +368,39 @@ async def post_meta_webhook(
             headers=headers,
             request_id=request_id,
         )
+
+
+global_webhook_router = APIRouter(prefix="/api/v1/webhooks/meta", tags=["meta-webhooks"])
+
+
+@global_webhook_router.get("", response_class=PlainTextResponse)
+def get_global_meta_webhook_challenge(
+    hub_mode: Annotated[str, Query(alias="hub.mode")],
+    hub_verify_token: Annotated[str, Query(alias="hub.verify_token")],
+    hub_challenge: Annotated[str, Query(alias="hub.challenge")],
+    container: Annotated[AppContainer, Depends(get_container)],
+) -> str:
+    """App-level Meta webhook verification endpoint configured in Meta App Dashboard."""
+    return container.meta_service.verify_webhook_challenge(
+        hub_mode=hub_mode,
+        hub_verify_token=hub_verify_token,
+        hub_challenge=hub_challenge,
+    )
+
+
+@global_webhook_router.post("", response_model=GlobalMetaWebhookReceipt)
+async def post_global_meta_webhook(
+    request: Request,
+    session_factory: Annotated[sessionmaker[Session], Depends(get_session_factory)],
+    container: Annotated[AppContainer, Depends(get_container)],
+    request_id: Annotated[UUID, Depends(get_request_id)],
+) -> GlobalMetaWebhookReceipt:
+    """App-level Meta webhook receiver: verifies HMAC signature, routes to owning workspaces."""
+    raw_body = await request.body()
+    headers = dict(request.headers)
+    return container.meta_service.ingest_global_webhook(
+        session_factory,
+        raw_body=raw_body,
+        headers=headers,
+        request_id=request_id,
+    )

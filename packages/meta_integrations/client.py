@@ -302,6 +302,29 @@ class LiveMetaGraphClient:
                 else None
             )
 
+            # Exchange short-lived user tokens (< 7 days) for 60-day long-lived tokens
+            if isinstance(expires_in, int | float) and 0 < expires_in < 7 * 86400:
+                ll_resp = client.get(
+                    f"{self._graph_base_url}/{self._api_version}/oauth/access_token",
+                    params={
+                        "grant_type": "fb_exchange_token",
+                        "client_id": self._app_id,
+                        "client_secret": self._app_secret,
+                        "fb_exchange_token": access_token,
+                    },
+                )
+                if ll_resp.status_code == 200:
+                    ll_data: dict[str, Any] = ll_resp.json()
+                    ll_token = str(ll_data.get("access_token") or "").strip()
+                    if ll_token:
+                        access_token = ll_token
+                        ll_exp = ll_data.get("expires_in")
+                        expires_at = (
+                            datetime.now(UTC) + timedelta(seconds=int(ll_exp))
+                            if isinstance(ll_exp, int | float) and ll_exp > 0
+                            else datetime.now(UTC) + timedelta(days=60)
+                        )
+
             # Inspect granted permissions server-side
             perm_resp = client.get(
                 f"{self._graph_base_url}/{self._api_version}/me/permissions",
@@ -314,6 +337,26 @@ class LiveMetaGraphClient:
                         granted_scopes.append(str(row["permission"]))
             if not granted_scopes:
                 granted_scopes = list(requested_scopes)
+
+            # Resolve owning Meta Business portfolio ID when available
+            meta_business_id: str | None = None
+            if (
+                connection_type == MetaConnectionType.AGENCY_BUSINESS
+                or "business_management" in granted_scopes
+            ):
+                biz_resp = client.get(
+                    f"{self._graph_base_url}/{self._api_version}/me/businesses",
+                    params={"fields": "id,name", "limit": 1, "access_token": access_token},
+                )
+                if biz_resp.status_code == 200:
+                    biz_rows = biz_resp.json().get("data", [])
+                    if (
+                        isinstance(biz_rows, list)
+                        and biz_rows
+                        and isinstance(biz_rows[0], dict)
+                        and biz_rows[0].get("id")
+                    ):
+                        meta_business_id = str(biz_rows[0]["id"]).strip() or None
 
             # Discover connected Pages & linked Instagram Business/Creator accounts
             pages_resp = client.get(
@@ -392,6 +435,7 @@ class LiveMetaGraphClient:
                     else "user_long_lived"
                 ),
                 expires_at=expires_at,
+                meta_business_id=meta_business_id,
                 granted_scopes=granted_scopes,
                 discovered_assets=discovered,
             )

@@ -18,6 +18,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any, Protocol
 from uuid import UUID, uuid4
 
@@ -64,6 +65,7 @@ from packages.shared.errors import (
     ValidationDomainError,
 )
 from packages.shared.scrubbing import scrub_text
+from packages.storage.protocol import StorageBackend
 
 
 class AmbiguousAdsTimeoutError(RuntimeError):
@@ -367,9 +369,23 @@ def _client_ref_marker(client_ref: str) -> str:
 
 
 def _to_cents(value: Any) -> int:
+    """Parse integer minor-unit fields (daily_budget, amount_spent, counts)."""
     try:
         return max(0, int(float(str(value))))
     except (TypeError, ValueError):
+        return 0
+
+
+def _dollars_to_cents(value: Any) -> int:
+    """Convert Meta /insights decimal currency strings (e.g. '12.50') to integer cents."""
+    if value is None:
+        return 0
+    try:
+        amount = Decimal(str(value).strip())
+        if amount <= 0:
+            return 0
+        return int((amount * Decimal("100")).quantize(Decimal("1")))
+    except (InvalidOperation, TypeError, ValueError):
         return 0
 
 
@@ -485,7 +501,7 @@ class LiveMetaAdsClient:
         rows = data.get("data", [])
         row = rows[0] if rows else {}
         return {
-            "spend": _to_cents(row.get("spend")),
+            "spend": _dollars_to_cents(row.get("spend")),
             "impressions": _to_cents(row.get("impressions")),
             "clicks": _to_cents(row.get("clicks")),
             "conversions": _to_cents(row.get("conversions")),
@@ -523,8 +539,10 @@ class LiveMetaAdsClient:
             params={
                 "fields": (
                     "id,name,objective,status,daily_budget,lifetime_budget,"
-                    "adsets{id,name,status,optimization_goal,daily_budget,"
-                    "ads{id,name,status}}"
+                    "adsets{id,name,status,optimization_goal,daily_budget,targeting,"
+                    "insights.date_preset(lifetime){spend,impressions,clicks},"
+                    "ads{id,name,status,creative{id,title,body},"
+                    "insights.date_preset(lifetime){spend,impressions,clicks}}}"
                 ),
                 "limit": 50,
             },
@@ -537,19 +555,41 @@ class LiveMetaAdsClient:
             insights = self._campaign_insights(access_token=access_token, campaign_id=campaign_id)
             ad_sets: list[RemoteAdSetData] = []
             for set_row in (row.get("adsets") or {}).get("data", []):
-                ads = tuple(
-                    RemoteAdData(
-                        external_ad_id=str(ad.get("id") or ""),
-                        name=str(ad.get("name") or ""),
-                        status=str(ad.get("status") or "UNKNOWN"),
-                        creative_summary={},
-                        spend_cents=0,
-                        impressions=0,
-                        clicks=0,
-                    )
-                    for ad in (set_row.get("ads") or {}).get("data", [])
-                    if ad.get("id")
+                set_ins_rows = (set_row.get("insights") or {}).get("data", [])
+                set_ins = (
+                    set_ins_rows[0] if set_ins_rows and isinstance(set_ins_rows[0], dict) else {}
                 )
+                ads_list: list[RemoteAdData] = []
+                for ad in (set_row.get("ads") or {}).get("data", []):
+                    if not ad.get("id"):
+                        continue
+                    ad_ins_rows = (ad.get("insights") or {}).get("data", [])
+                    ad_ins = (
+                        ad_ins_rows[0] if ad_ins_rows and isinstance(ad_ins_rows[0], dict) else {}
+                    )
+                    raw_creative = ad.get("creative")
+                    creative_summary = (
+                        {
+                            k: v
+                            for k, v in raw_creative.items()
+                            if k in {"id", "title", "body"} and v is not None
+                        }
+                        if isinstance(raw_creative, dict)
+                        else {}
+                    )
+                    ads_list.append(
+                        RemoteAdData(
+                            external_ad_id=str(ad.get("id") or ""),
+                            name=str(ad.get("name") or ""),
+                            status=str(ad.get("status") or "UNKNOWN"),
+                            creative_summary=creative_summary,
+                            spend_cents=_dollars_to_cents(ad_ins.get("spend")),
+                            impressions=_to_cents(ad_ins.get("impressions")),
+                            clicks=_to_cents(ad_ins.get("clicks")),
+                        )
+                    )
+                ads = tuple(ads_list)
+                raw_targeting = set_row.get("targeting")
                 ad_sets.append(
                     RemoteAdSetData(
                         external_ad_set_id=str(set_row.get("id") or ""),
@@ -561,10 +601,10 @@ class LiveMetaAdsClient:
                             if set_row.get("daily_budget") is not None
                             else None
                         ),
-                        targeting={},
-                        spend_cents=0,
-                        impressions=0,
-                        clicks=0,
+                        targeting=dict(raw_targeting) if isinstance(raw_targeting, dict) else {},
+                        spend_cents=_dollars_to_cents(set_ins.get("spend")),
+                        impressions=_to_cents(set_ins.get("impressions")),
+                        clicks=_to_cents(set_ins.get("clicks")),
                         ads=ads,
                     )
                 )
@@ -628,7 +668,7 @@ class LiveMetaAdsClient:
             or _DEFAULT_OPTIMIZATION_GOAL.get(objective, "LINK_CLICKS")
         )
         start_time = datetime.now(UTC).isoformat()
-        self._post(
+        adset_created = self._post(
             f"{act}/adsets",
             access_token=access_token,
             payload={
@@ -648,6 +688,67 @@ class LiveMetaAdsClient:
             },
             ambiguous_on_timeout=True,
         )
+        adset_id = str(adset_created.get("id") or "").strip()
+
+        # When page_id and creative_brief are provided, create a PAUSED Creative + Ad
+        page_id = str(targeting.get("page_id") or "").strip()
+        creative_brief = targeting.get("creative_brief")
+        if adset_id and page_id and isinstance(creative_brief, dict):
+            image_hash: str | None = None
+            image_url = str(targeting.get("creative_image_url") or "").strip()
+            if image_url:
+                img_resp = self._post(
+                    f"{act}/adimages",
+                    access_token=access_token,
+                    payload={"url": image_url},
+                    ambiguous_on_timeout=False,
+                )
+                images_map = img_resp.get("images")
+                if isinstance(images_map, dict):
+                    for entry in images_map.values():
+                        if isinstance(entry, dict) and entry.get("hash"):
+                            image_hash = str(entry["hash"]).strip()
+                            break
+
+            link_url = str(
+                creative_brief.get("link")
+                or targeting.get("destination_url")
+                or f"https://www.facebook.com/{page_id}"
+            ).strip()
+            cta_type = str(creative_brief.get("call_to_action") or "LEARN_MORE").strip().upper()
+            link_data: dict[str, Any] = {
+                "message": str(creative_brief.get("primary_text") or name),
+                "link": link_url,
+                "name": str(creative_brief.get("headline") or name),
+                "description": str(creative_brief.get("description") or ""),
+                "call_to_action": {"type": cta_type, "value": {"link": link_url}},
+            }
+            if image_hash:
+                link_data["image_hash"] = image_hash
+
+            creative_resp = self._post(
+                f"{act}/adcreatives",
+                access_token=access_token,
+                payload={
+                    "name": f"{name} — Creative 1",
+                    "object_story_spec": {"page_id": page_id, "link_data": link_data},
+                },
+                ambiguous_on_timeout=True,
+            )
+            creative_id = str(creative_resp.get("id") or "").strip()
+            if creative_id:
+                self._post(
+                    f"{act}/ads",
+                    access_token=access_token,
+                    payload={
+                        "name": f"{name} — Ad 1",
+                        "adset_id": adset_id,
+                        "creative": {"creative_id": creative_id},
+                        "status": "PAUSED",
+                    },
+                    ambiguous_on_timeout=True,
+                )
+
         fetched = self.get_remote_campaign(
             access_token=access_token,
             external_account_id=external_account_id,
@@ -999,11 +1100,13 @@ class AdsOperationsService:
         meta_service: MetaConnectionService,
         secret_store: SecretStore,
         ads_client: MetaAdsClient | None = None,
+        storage: StorageBackend | None = None,
     ) -> None:
         self._settings = settings
         self._meta_service = meta_service
         self._secret_store = secret_store
         self._ads_client: MetaAdsClient = ads_client or MockMetaAdsClient()
+        self._storage = storage
 
     def _require_connection_capability(
         self,
@@ -2052,6 +2155,32 @@ class AdsOperationsService:
             "daily_budget_cents": draft.daily_budget_cents,
         }
 
+        exec_targeting = dict(draft.targeting_json or {})
+        if self._storage is not None and not exec_targeting.get("creative_image_url"):
+            for ref in draft.creative_refs_json or []:
+                if isinstance(ref, str) and ref.startswith("asset:"):
+                    raw_id = ref[len("asset:") :].strip()
+                    try:
+                        asset_uuid = UUID(raw_id)
+                    except ValueError:
+                        continue
+                    img_asset = session.execute(
+                        select(Asset).where(
+                            Asset.workspace_id == workspace_id,
+                            Asset.id == asset_uuid,
+                            Asset.asset_kind == AssetKind.IMAGE.value,
+                            Asset.status == "ready",
+                        )
+                    ).scalar_one_or_none()
+                    if img_asset is not None:
+                        signed = self._storage.create_presigned_get_url(
+                            key=img_asset.storage_key,
+                            expires_in=600,
+                            download_filename=img_asset.filename,
+                        )
+                        exec_targeting["creative_image_url"] = signed.url
+                        break
+
         try:
             remote_camp = self._ads_client.create_campaign(
                 access_token=token,
@@ -2059,7 +2188,7 @@ class AdsOperationsService:
                 name=draft.name,
                 objective=draft.objective,
                 daily_budget_cents=draft.daily_budget_cents,
-                targeting=dict(draft.targeting_json or {}),
+                targeting=exec_targeting,
                 client_ref=client_ref,
             )
         except AmbiguousAdsTimeoutError:
@@ -2079,7 +2208,7 @@ class AdsOperationsService:
                     name=draft.name,
                     objective=draft.objective,
                     daily_budget_cents=draft.daily_budget_cents,
-                    targeting=dict(draft.targeting_json or {}),
+                    targeting=exec_targeting,
                     client_ref=client_ref,
                 )
 

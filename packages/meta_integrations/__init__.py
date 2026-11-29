@@ -47,6 +47,7 @@ from packages.meta_integrations.client import (
 )
 from packages.meta_integrations.contracts import (
     DiscoveredMetaAsset,
+    GlobalMetaWebhookReceipt,
     MetaCapabilitiesView,
     MetaConnectedAssetView,
     MetaConnectionView,
@@ -62,6 +63,7 @@ from packages.meta_integrations.publishing import (
     ContentCalendarView,
     ContentItemView,
     InsightsSnapshotView,
+    LiveMetaPublisherClient,
     MetaPublisherClient,
     MockMetaPublisherClient,
     PublishingAndInsightsService,
@@ -71,6 +73,7 @@ from packages.meta_integrations.publishing import (
     RemoteContainerStatus,
     RemoteInsightsPayload,
     RemotePublishResponse,
+    create_meta_publisher_client,
 )
 from packages.meta_integrations.secret_store import (
     DbSecretStore,
@@ -108,10 +111,12 @@ __all__ = [
     "DbSecretStore",
     "DiscoveredMetaAsset",
     "EncryptedSecretStore",
+    "GlobalMetaWebhookReceipt",
     "InsightsSnapshotView",
     "LiveCapiClient",
     "LiveMetaAdsClient",
     "LiveMetaGraphClient",
+    "LiveMetaPublisherClient",
     "MetaAdsClient",
     "MetaCapabilitiesView",
     "MetaConnectedAssetView",
@@ -142,6 +147,7 @@ __all__ = [
     "create_capi_client",
     "create_meta_ads_client",
     "create_meta_graph_client",
+    "create_meta_publisher_client",
     "default_scopes_for_connection",
     "hash_capi_email",
     "hash_capi_phone",

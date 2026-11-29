@@ -20,6 +20,7 @@ from packages.meta_integrations import (
 from packages.meta_integrations.capabilities import PERMISSION_MATRIX
 from packages.shared.config import BaseAppSettings
 from packages.shared.errors import ExternalServiceError, NotFoundError
+from packages.storage import InMemoryStorageBackend
 
 pytestmark = pytest.mark.unit
 
@@ -146,6 +147,9 @@ def test_boot_fails_fast_on_memory_vault_with_live_connections() -> None:
             staging,
             session_factory=None,
             session_store=InMemorySessionStore(),
+            # Inject storage so the S3 boot guard (which fires before the vault
+            # check) does not mask the memory-vault fail-fast under test.
+            storage=InMemoryStorageBackend(),
             enable_db=False,
         )
 
@@ -209,6 +213,7 @@ def test_boot_validates_live_modes_and_credentials() -> None:
         session_factory=None,
         session_store=InMemorySessionStore(),
         secret_store=EncryptedSecretStore(master_key_material="unit-key"),
+        storage=InMemoryStorageBackend(),
         enable_db=False,
     )
     assert container.settings.meta_connections_mode == "live"

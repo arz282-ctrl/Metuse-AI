@@ -143,3 +143,15 @@ class MetaWebhookReceipt(BaseModel):
     deduplicated: bool
     provider_event_id: str
     affected_connection_ids: list[UUID] = Field(default_factory=list)
+
+
+class GlobalMetaWebhookReceipt(BaseModel):
+    """Result of verified app-level Meta webhook ingestion routed across owning workspaces."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accepted: bool
+    provider_event_id: str
+    routed_workspace_count: int = 0
+    deduplicated_count: int = 0
+    affected_connection_ids: list[UUID] = Field(default_factory=list)

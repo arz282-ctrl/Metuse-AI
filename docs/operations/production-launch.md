@@ -23,6 +23,7 @@ it cannot be delegated to an agent.
    - App Domains: `develop.metuse-ai-web.pages.dev`, `metuse-ai-web.pages.dev`
    - Privacy Policy URL: `https://<API>/legal/privacy-policy`
    - Data Deletion URL: `https://<API>/api/v1/auth/meta/data-deletion`
+   - Webhooks Callback URL: `https://<API>/api/v1/webhooks/meta` (use `META_WEBHOOK_VERIFY_TOKEN`)
    - Category: Business. Add icon + contact email.
 5. Facebook Login → Settings → **Valid OAuth Redirect URIs** (all six, exact):
    - `https://develop.metuse-ai-web.pages.dev/auth/meta/callback`
@@ -92,6 +93,8 @@ every `sync: false` key in `render.yaml`:
 | `SENTRY_DSN` | Sentry project DSN (optional) |
 | `APP_CORS_ORIGINS` | Add your production `WEB` origin if it changes |
 | `META_ALLOWED_REDIRECT_URIS` | `https://<WEB>/connections/callback` (prod + preview, comma-separated) |
+| `META_WEBHOOK_VERIFY_TOKEN` | Random verify token matching Meta App Webhooks config |
+| `S3_ENDPOINT` / `S3_PUBLIC_ENDPOINT` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` / `S3_BUCKET` / `S3_REGION` | Supabase Storage S3 credentials (required before `META_CONNECTIONS_MODE=live`) |
 
 `APP_JWT_SECRET` and `META_SECRET_ENCRYPTION_KEY` are `generateValue` (auto-created,
 stable afterwards). **Never rotate the vault key** without re-encrypting `secret_vault`
