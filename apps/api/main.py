@@ -14,6 +14,9 @@ from apps.api.deps import AppContainer
 from apps.api.observability import init_sentry
 from apps.api.routes import (
     ads,
+    ai_approvals,
+    ai_events,
+    ai_sessions,
     approvals,
     audit,
     auth,
@@ -84,6 +87,7 @@ def create_app(
         allow_headers=[
             "Authorization",
             "Content-Type",
+            "Cache-Control",
             "X-Request-Id",
             "Idempotency-Key",
         ],
@@ -126,6 +130,9 @@ def create_app(
     app.include_router(publishing.router)
     app.include_router(ads.router)
     app.include_router(audit.router)
+    app.include_router(ai_sessions.router)
+    app.include_router(ai_events.router)
+    app.include_router(ai_approvals.router)
     return app
 
 

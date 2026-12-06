@@ -150,3 +150,51 @@ class ExternalServiceError(MetuseError):
 class ServiceUnavailableError(MetuseError):
     default_code = ErrorCode.SERVICE_UNAVAILABLE
     default_status_code = 503
+
+
+class AiRuntimeError(MetuseError):
+    """Base error for durable AI runtime carrying normalized error classification."""
+
+    error_class: str = "fatal"
+    default_code = ErrorCode.INTERNAL_ERROR
+    default_status_code = 500
+
+
+class RetryableRuntimeError(AiRuntimeError):
+    """Transient error eligible for bounded workflow/provider retry with backoff."""
+
+    error_class = "retryable"
+    default_code = ErrorCode.AI_RETRYABLE_ERROR
+    default_status_code = 503
+
+
+class FatalRuntimeError(AiRuntimeError):
+    """Non-retryable runtime error (invalid policy, auth failure, unrecoverable state)."""
+
+    error_class = "fatal"
+    default_code = ErrorCode.BAD_REQUEST
+    default_status_code = 400
+
+
+class CancelledRuntimeError(AiRuntimeError):
+    """Turn or tool execution terminated by explicit user or operator cancellation."""
+
+    error_class = "cancelled"
+    default_code = ErrorCode.AI_TURN_CANCELLED
+    default_status_code = 409
+
+
+class ApprovalRequiredError(AiRuntimeError):
+    """Execution paused until exact-hash human approval is granted."""
+
+    error_class = "approval_required"
+    default_code = ErrorCode.AI_APPROVAL_REQUIRED
+    default_status_code = 409
+
+
+class SchemaInvalidRuntimeError(AiRuntimeError):
+    """Model or tool output failed strict Pydantic/JSON Schema validation."""
+
+    error_class = "schema_invalid"
+    default_code = ErrorCode.SCHEMA_VALIDATION_FAILED
+    default_status_code = 422

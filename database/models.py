@@ -392,6 +392,8 @@ class WorkerJob(Base):
         UniqueConstraint("workspace_id", "id", name="uq_worker_jobs_ws_id"),
         Index("ix_worker_jobs_ws_created", "workspace_id", "created_at"),
         Index("ix_worker_jobs_ws_client", "workspace_id", "client_id"),
+        Index("ix_worker_jobs_ws_ai_session", "workspace_id", "ai_session_id"),
+        Index("ix_worker_jobs_workflow_run_id", "workflow_run_id"),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -405,6 +407,9 @@ class WorkerJob(Base):
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
     brand_profile_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    ai_session_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    ai_turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    workflow_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     task_type: Mapped[str] = mapped_column(Text, nullable=False)
     skill_id: Mapped[str] = mapped_column(Text, nullable=False)
     skill_version: Mapped[str] = mapped_column(Text, nullable=False)
@@ -827,6 +832,8 @@ class VideoGenerationJob(Base):
         Index("ix_video_generation_jobs_ws_created", "workspace_id", "created_at"),
         Index("ix_video_generation_jobs_ws_status", "workspace_id", "status"),
         Index("ix_video_generation_jobs_provider_job", "provider", "provider_job_id"),
+        Index("ix_video_generation_jobs_ws_ai_session", "workspace_id", "ai_session_id"),
+        Index("ix_video_generation_jobs_workflow_run_id", "workflow_run_id"),
     )
 
     id: Mapped[UUID] = mapped_column(
@@ -840,6 +847,9 @@ class VideoGenerationJob(Base):
     actor_user_id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    ai_session_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    ai_turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    workflow_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     mode: Mapped[str] = mapped_column(Text, nullable=False)
     provider: Mapped[str] = mapped_column(Text, nullable=False)
     model: Mapped[str] = mapped_column(Text, nullable=False)
@@ -2093,3 +2103,547 @@ class SecretVault(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
+
+
+class AiSession(Base):
+    __tablename__ = "ai_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('active', 'waiting_approval', 'interrupted', "
+            "'completed', 'failed', 'cancelled', 'archived')",
+            name="ck_ai_sessions_status",
+        ),
+        CheckConstraint("last_sequence >= 0", name="ck_ai_sessions_last_sequence"),
+        UniqueConstraint("workspace_id", "id", name="uq_ai_sessions_ws_id"),
+        ForeignKeyConstraint(
+            ["workspace_id", "client_id"],
+            ["clients.workspace_id", "clients.id"],
+            name="fk_ai_sessions_ws_client",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "project_id"],
+            ["projects.workspace_id", "projects.id"],
+            name="fk_ai_sessions_ws_project",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "parent_session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_sessions_ws_parent",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_sessions_ws_last_activity", "workspace_id", "last_activity_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    client_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    project_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    created_by_user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
+    )
+    parent_session_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'"))
+    title: Mapped[str | None] = mapped_column(Text, nullable=True)
+    persona_id: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'musel'"))
+    persona_version: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'1.0.0'")
+    )
+    provider_policy: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    memory_policy: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(
+        "metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    last_sequence: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
+    last_checkpoint_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    active_turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    last_activity_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    retention_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiTurn(Base):
+    __tablename__ = "ai_turns"
+    __table_args__ = (
+        CheckConstraint("turn_number > 0", name="ck_ai_turns_turn_number"),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'waiting_approval', "
+            "'interrupted', 'succeeded', 'failed', 'cancelled')",
+            name="ck_ai_turns_status",
+        ),
+        CheckConstraint(
+            "runtime_kind IN ('muse', 'openai_compatible', 'local', 'other')",
+            name="ck_ai_turns_runtime_kind",
+        ),
+        CheckConstraint("attempt_count >= 0", name="ck_ai_turns_attempt_count"),
+        CheckConstraint("max_attempts > 0", name="ck_ai_turns_max_attempts"),
+        UniqueConstraint("session_id", "turn_number", name="uq_ai_turns_session_turn_number"),
+        UniqueConstraint("workspace_id", "id", name="uq_ai_turns_ws_id"),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_turns_ws_session",
+            ondelete="CASCADE",
+        ),
+        Index(
+            "uq_ai_turns_ws_idempotency",
+            "workspace_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
+        Index("ix_ai_turns_ws_status_heartbeat", "workspace_id", "status", "last_heartbeat_at"),
+        Index("ix_ai_turns_session_turn_number", "session_id", "turn_number"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    turn_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    idempotency_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    client_message: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    input_blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    input_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'queued'"))
+    runtime_kind: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'muse'"))
+    provider: Mapped[str | None] = mapped_column(Text, nullable=True)
+    model: Mapped[str | None] = mapped_column(Text, nullable=True)
+    capability: Mapped[str | None] = mapped_column(Text, nullable=True)
+    workflow_run_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("3"))
+    stop_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_heartbeat_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    usage: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiMessage(Base):
+    __tablename__ = "ai_messages"
+    __table_args__ = (
+        CheckConstraint("ordinal >= 0", name="ck_ai_messages_ordinal"),
+        CheckConstraint(
+            "role IN ('system', 'user', 'assistant', 'tool', 'approval', 'artifact')",
+            name="ck_ai_messages_role",
+        ),
+        CheckConstraint(
+            "visibility IN ('user', 'operator', 'internal')",
+            name="ck_ai_messages_visibility",
+        ),
+        CheckConstraint(
+            "redaction_status IN ('clean', 'redacted', 'pending')",
+            name="ck_ai_messages_redaction_status",
+        ),
+        UniqueConstraint("session_id", "ordinal", name="uq_ai_messages_session_ordinal"),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_messages_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_messages_ws_turn",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_messages_session_ordinal", "session_id", "ordinal"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    ordinal: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    content_blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    visibility: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'user'"))
+    redaction_status: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'clean'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiCheckpoint(Base):
+    __tablename__ = "ai_checkpoints"
+    __table_args__ = (
+        CheckConstraint("sequence >= 0", name="ck_ai_checkpoints_sequence"),
+        CheckConstraint(
+            "checkpoint_type IN ('turn_start', 'tool_boundary', 'approval_wait', "
+            "'compaction', 'turn_complete', 'manual')",
+            name="ck_ai_checkpoints_type",
+        ),
+        UniqueConstraint("session_id", "sequence", name="uq_ai_checkpoints_session_sequence"),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_checkpoints_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_checkpoints_ws_turn",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_checkpoints_session_sequence", "session_id", "sequence"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    sequence: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    checkpoint_type: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    state_blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    state_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    context_summary: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    provider_state_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    schema_version: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'1.0.0'")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiEvent(Base):
+    __tablename__ = "ai_events"
+    __table_args__ = (
+        CheckConstraint("sequence > 0", name="ck_ai_events_sequence"),
+        CheckConstraint(
+            "visibility IN ('user', 'operator', 'system')",
+            name="ck_ai_events_visibility",
+        ),
+        CheckConstraint(
+            "source IN ('api', 'workflow', 'provider', 'tool', 'approval', 'webhook')",
+            name="ck_ai_events_source",
+        ),
+        UniqueConstraint("session_id", "sequence", name="uq_ai_events_session_sequence"),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_events_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_events_ws_turn",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_events_session_sequence", "session_id", "sequence"),
+        Index("ix_ai_events_ws_created", "workspace_id", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    sequence: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    event_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        nullable=False,
+        unique=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    event_type: Mapped[str] = mapped_column(Text, nullable=False)
+    schema_version: Mapped[str] = mapped_column(
+        Text, nullable=False, server_default=text("'1.0.0'")
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    payload_blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    payload_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    visibility: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'user'"))
+    source: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiToolCall(Base):
+    __tablename__ = "ai_tool_calls"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('requested', 'approved', 'running', 'succeeded', "
+            "'failed', 'denied', 'cancelled')",
+            name="ck_ai_tool_calls_status",
+        ),
+        UniqueConstraint("workspace_id", "idempotency_key", name="uq_ai_tool_calls_ws_idempotency"),
+        UniqueConstraint("workspace_id", "id", name="uq_ai_tool_calls_ws_id"),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_tool_calls_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_tool_calls_ws_turn",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_tool_calls_ws_status_created", "workspace_id", "status", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    tool_name: Mapped[str] = mapped_column(Text, nullable=False)
+    tool_version: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_scope: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    input: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    input_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'requested'"))
+    approval_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    idempotency_key: Mapped[str] = mapped_column(Text, nullable=False)
+    result_preview: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    result_blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result_sha256: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiApproval(Base):
+    __tablename__ = "ai_approvals"
+    __table_args__ = (
+        CheckConstraint(
+            "approval_type IN ('publish', 'message', 'spend', 'account_change', "
+            "'external_write', 'sensitive_data')",
+            name="ck_ai_approvals_type",
+        ),
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected', 'expired', 'superseded')",
+            name="ck_ai_approvals_status",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_approvals_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_approvals_ws_turn",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "tool_call_id"],
+            ["ai_tool_calls.workspace_id", "ai_tool_calls.id"],
+            name="fk_ai_approvals_ws_tool_call",
+            ondelete="CASCADE",
+        ),
+        Index(
+            "uq_ai_approvals_pending_tool_call",
+            "tool_call_id",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
+        Index("ix_ai_approvals_ws_status_expires", "workspace_id", "status", "expires_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    tool_call_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    approval_type: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
+    )
+    required_permission: Mapped[str] = mapped_column(Text, nullable=False)
+    scope: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    subject_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'pending'"))
+    reviewed_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True
+    )
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+
+
+class AiArtifact(Base):
+    __tablename__ = "ai_artifacts"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('draft', 'validated', 'needs_review', 'approved', 'superseded', 'failed')",
+            name="ck_ai_artifacts_status",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_artifacts_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_artifacts_ws_turn",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_artifacts_ws_type_created", "workspace_id", "artifact_type", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    artifact_type: Mapped[str] = mapped_column(Text, nullable=False)
+    schema_id: Mapped[str] = mapped_column(Text, nullable=False)
+    schema_version: Mapped[str] = mapped_column(Text, nullable=False)
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    content_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'draft'"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AiProviderAttempt(Base):
+    __tablename__ = "ai_provider_attempts"
+    __table_args__ = (
+        CheckConstraint("attempt_number > 0", name="ck_ai_provider_attempts_number"),
+        CheckConstraint(
+            "status IN ('started', 'succeeded', 'retryable_failure', 'fatal_failure', 'cancelled')",
+            name="ck_ai_provider_attempts_status",
+        ),
+        CheckConstraint(
+            "latency_ms IS NULL OR latency_ms >= 0",
+            name="ck_ai_provider_attempts_latency",
+        ),
+        UniqueConstraint("turn_id", "attempt_number", name="uq_ai_provider_attempts_turn_number"),
+        ForeignKeyConstraint(
+            ["workspace_id", "session_id"],
+            ["ai_sessions.workspace_id", "ai_sessions.id"],
+            name="fk_ai_provider_attempts_ws_session",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["workspace_id", "turn_id"],
+            ["ai_turns.workspace_id", "ai_turns.id"],
+            name="fk_ai_provider_attempts_ws_turn",
+            ondelete="CASCADE",
+        ),
+        Index("ix_ai_provider_attempts_ws_session_turn", "workspace_id", "session_id", "turn_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    workspace_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    session_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    turn_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    provider: Mapped[str] = mapped_column(Text, nullable=False)
+    model: Mapped[str] = mapped_column(Text, nullable=False)
+    capability: Mapped[str] = mapped_column(Text, nullable=False)
+    attempt_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'started'"))
+    request_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    response_blob_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    usage: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
+    )
+    latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

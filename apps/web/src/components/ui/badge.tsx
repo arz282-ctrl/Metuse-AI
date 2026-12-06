@@ -9,7 +9,7 @@ export function Badge({
   variant?: "default" | "secondary" | "outline" | "success";
 }) {
   const styles = {
-    default: "bg-primary/15 text-indigo-300 border-primary/30",
+    default: "bg-primary/15 text-primary border-primary/30",
     secondary: "bg-secondary text-secondary-foreground border-border",
     outline: "bg-transparent text-muted-foreground border-border",
     success: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",

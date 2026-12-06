@@ -1,0 +1,29 @@
+{
+  "name": "@metuse/ai-workflows",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Durable Vercel Workflows orchestration layer for Metuse AI sessions, turns, approvals, and specialist delegation.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "workflow": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "workflow": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

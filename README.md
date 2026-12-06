@@ -16,22 +16,23 @@ Single primary application API + single Alembic-managed canonical schema + Supab
 - **Database (`database/`):** PostgreSQL 16 (Supabase Managed PostgreSQL or local Postgres 16), 10 canonical UUID-PK tables, Alembic migrations (`0001`–`0003`), `FORCE ROW LEVEL SECURITY` via non-superuser `metuse_app` role and transaction-local GUCs (`SET LOCAL`)
 - **Authentication (`packages/auth`):** Email/password (`scrypt`), HS256 JWT sessions (`HttpOnly; Secure; SameSite=Lax`, server-side `jti` revocation), Meta identity OAuth, and additive Supabase Auth HS256 JWT verification
 - **Storage (`packages/storage`):** S3-compatible private object storage (Supabase Storage S3 protocol or MinIO locally) with path-traversal and magic-byte/SVG-XSS validation
-- **Web (`apps/web`):** Planned thin frontend client (Node 24 + pnpm 10; Cloudflare Pages/Workers compatible)
+- **Web (`apps/web`):** Marketing site plus workspace app (route groups `(marketing)` and `(app)`), including the Live AI Session Console at `/ai` with SSE replay, approval cards, and retry/resume controls (Node 26 + pnpm 10; Cloudflare Pages/Workers compatible)
 - **CI/CD (`.github/workflows`):** GitHub Actions CI (`ci.yml`), preview (`deploy-preview.yml`), and approval-gated production (`deploy-production.yml`)
 - **Phases 2–7 Delivered:** Skill runtime + Meta Muse adapter, provider-independent video gateway, Ucuts + FFmpeg isolated render workers, Meta Graph/Instagram & Marketing API adapters, approval-gated publishing, and controlled ads execution (all currently mock-first; Temporal orchestration still planned)
 
 ## Repository Layout
 
 ```text
-apps/            api (FastAPI), web (scaffold pending)
+apps/            api (FastAPI), web (marketing + workspace app, AI console at /ai)
 workers/         orchestrator, research, writing_seo_aeo, media_pack, video_generation,
                  media_editing, meta_publishing, analytics
 packages/        shared, auth, tenancy, storage, skill_runtime, ai_core, muse_adapter,
-                 video_gateway, media_engine, ucuts_adapter, meta_integrations
-database/        models.py, migrations/ (Alembic), seeds/
+                 video_gateway, media_engine, ucuts_adapter, meta_integrations,
+                 ai_runtime (durable executor, RLS-backed models), ai_workflows
+database/        models.py, migrations/ (Alembic, single head), tests/ (RLS suite)
 infrastructure/  docker/ (optional OrbStack/Colima stack), cloud/, temporal/, monitoring/
 .github/         workflows/ (ci.yml, deploy-preview.yml, deploy-production.yml)
-docs/            architecture/, operations/, phase-1/
+docs/            architecture/, operations/, phase-1/ through phase-8, sprint-a/
 tests/           unit/, integration/, workflows/, e2e/
 ```
 
@@ -88,5 +89,22 @@ uv run pytest tests/integration -v   # requires live PostgreSQL 16 (Supabase or 
 | 7 - Ads read & controlled execution + 18-test acceptance | Complete ([report](docs/phase-7/PHASE_7_AND_ACCEPTANCE_REPORT.md)) |
 | 8 - Social auth (Meta/Google), prompt ads, CAPI + production hardening | Complete ([report](docs/phase-8/PHASE_8_REPORT.md)) |
 | Sprint A - Live publisher, S3 guard, global webhooks, token longevity, ads fixes | Complete ([report](docs/sprint-a/SPRINT_A_REPORT.md)) |
+| Durable AI Runtime - 9-table schema, RLS, checkpointed executor, approvals, SSE console | Complete (code in `packages/ai_runtime/`, migrations `0013`–`0014`, 39 AI runtime tests) |
 
-Secrets: never commit. Use `.env.example` as a template only.
+## Public launch checklist (consumer-facing)
+
+```bash
+uv run ruff format --check . && uv run ruff check .
+uv run mypy apps packages database tests
+uv run pytest tests/unit -v
+uv run alembic upgrade head  # single head: 0014_ai_runtime_rls
+cd apps/web && pnpm exec tsc --noEmit && pnpm run build
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
+
+## Security
+
+See [SECURITY.md](SECURITY.md). Secrets: never commit. Use `.env.example` as a template only.

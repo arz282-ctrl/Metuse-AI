@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bot,
   Building2,
   CalendarClock,
   Clapperboard,
@@ -29,6 +30,7 @@ const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/jobs", label: "AI Workers", icon: FolderKanban },
+  { href: "/ai", label: "AI Runtime", icon: Bot },
   { href: "/video", label: "Video Studio", icon: Film },
   { href: "/studio", label: "Cloud Studio", icon: Clapperboard },
   { href: "/connections", label: "Connections", icon: Link2 },
@@ -65,7 +67,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div>
               <p className="text-sm font-semibold tracking-tight">Metuse AI</p>
-              <p className="text-[11px] text-muted-foreground">Agency OS · Phase 7</p>
+              <p className="text-[11px] text-muted-foreground">Agency OS · Durable Runtime</p>
             </div>
           </Link>
           <button
@@ -117,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-primary/15 text-indigo-300"
+                    ? "bg-primary/15 text-primary"
                     : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 )}
               >
@@ -130,11 +132,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="mx-2 rounded-lg border border-border bg-secondary/40 p-3">
           <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-            <span>All 7 Phases Active</span>
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+            <span>Durable AI Runtime Active</span>
           </div>
           <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-            Workers, Video Gateway, Cloud Studio, Meta Login, Publishing, Insights & Approval-Gated Ads Ops.
+            Durable Sessions, SSE Replay, Approval Gates, Workers, Video Studio, Meta Login & Ads Ops.
           </p>
         </div>
       </div>

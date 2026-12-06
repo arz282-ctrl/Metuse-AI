@@ -45,9 +45,9 @@ export default function LoginPage() {
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
-            <CardTitle>Sign in to Metuse AI</CardTitle>
+            <CardTitle>Welcome back</CardTitle>
             <CardDescription className="mt-1">
-              Authenticate against your FastAPI workspace backend.
+              Sign in to your workspace to keep shipping client content.
             </CardDescription>
           </div>
         </CardHeader>
