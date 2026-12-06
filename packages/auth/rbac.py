@@ -27,6 +27,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "usage:read",
             "budgets:*",
             "audit:read",
+            "ai:*",
         }
     ),
     RoleName.AGENCY_ADMIN: frozenset(
@@ -48,6 +49,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "usage:read",
             "budgets:manage",
             "audit:read",
+            "ai:*",
         }
     ),
     RoleName.AGENCY_MEMBER: frozenset(
@@ -76,6 +78,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "ads:read",
             "ads:write",
             "usage:read",
+            "ai:read",
+            "ai:write",
         }
     ),
     RoleName.CREATOR_OWNER: frozenset(
@@ -96,6 +100,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "usage:read",
             "budgets:*",
             "audit:read",
+            "ai:*",
         }
     ),
     RoleName.CLIENT_REVIEWER: frozenset(
@@ -114,6 +119,8 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "analytics:read",
             "ads:read",
             "deliverables:approve",
+            "ai:read",
+            "ai:approve",
         }
     ),
     RoleName.CLIENT_VIEWER: frozenset(
@@ -130,6 +137,7 @@ ROLE_PERMISSIONS: dict[RoleName, frozenset[str]] = {
             "publishing:read",
             "analytics:read",
             "ads:read",
+            "ai:read",
         }
     ),
 }

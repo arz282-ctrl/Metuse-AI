@@ -334,6 +334,233 @@ class AuditAction(StrEnum):
     AD_MUTATION_FAILED = "ads.mutation_failed"
     AD_PIXEL_UPDATED = "ads.pixel_updated"
     AD_CAPI_EVENT_SENT = "ads.capi_event_sent"
+    # Durable AI Runtime audit actions
+    AI_SESSION_CREATED = "ai.session_created"
+    AI_SESSION_ARCHIVED = "ai.session_archived"
+    AI_SESSION_DELETED = "ai.session_deleted"
+    AI_TURN_QUEUED = "ai.turn_queued"
+    AI_TURN_INTERRUPTED = "ai.turn_interrupted"
+    AI_TURN_RESUMED = "ai.turn_resumed"
+    AI_TURN_COMPLETED = "ai.turn_completed"
+    AI_TURN_FAILED = "ai.turn_failed"
+    AI_TOOL_REQUESTED = "ai.tool_requested"
+    AI_TOOL_EXECUTED = "ai.tool_executed"
+    AI_TOOL_DENIED = "ai.tool_denied"
+    AI_TOOL_CANCELLED = "ai.tool_cancelled"
+    AI_APPROVAL_REQUESTED = "ai.approval_requested"
+    AI_APPROVAL_RESOLVED = "ai.approval_resolved"
+    AI_CONTEXT_COMPACTED = "ai.context_compacted"
+    AI_BLOB_ACCESSED = "ai.blob_accessed"
+    AI_OPERATOR_ACTION = "ai.operator_action"
+
+
+class AiSessionStatus(StrEnum):
+    """Durable AI session lifecycle states."""
+
+    ACTIVE = "active"
+    WAITING_APPROVAL = "waiting_approval"
+    INTERRUPTED = "interrupted"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    ARCHIVED = "archived"
+
+
+class AiTurnStatus(StrEnum):
+    """Durable AI turn execution states."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    WAITING_APPROVAL = "waiting_approval"
+    INTERRUPTED = "interrupted"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class AiRuntimeKind(StrEnum):
+    """Supported AI runtime execution kinds."""
+
+    MUSE = "muse"
+    OPENAI_COMPATIBLE = "openai_compatible"
+    LOCAL = "local"
+    OTHER = "other"
+
+
+class AiMessageRole(StrEnum):
+    """Normalized durable AI conversation message roles."""
+
+    SYSTEM = "system"
+    USER = "user"
+    ASSISTANT = "assistant"
+    TOOL = "tool"
+    APPROVAL = "approval"
+    ARTIFACT = "artifact"
+
+
+class AiVisibility(StrEnum):
+    """Strict separation between user-visible, operator, and internal/system records."""
+
+    USER = "user"
+    OPERATOR = "operator"
+    INTERNAL = "internal"
+    SYSTEM = "system"
+
+
+class AiRedactionStatus(StrEnum):
+    """Redaction verification state for persisted messages and payloads."""
+
+    CLEAN = "clean"
+    REDACTED = "redacted"
+    PENDING = "pending"
+
+
+class AiCheckpointType(StrEnum):
+    """Deterministic workflow boundary types for resumable checkpoints."""
+
+    TURN_START = "turn_start"
+    TOOL_BOUNDARY = "tool_boundary"
+    APPROVAL_WAIT = "approval_wait"
+    COMPACTION = "compaction"
+    TURN_COMPLETE = "turn_complete"
+    MANUAL = "manual"
+
+
+class AiEventType(StrEnum):
+    """Append-only durable AI product event types."""
+
+    SESSION_CREATED = "session_created"
+    TURN_QUEUED = "turn_queued"
+    TURN_STARTED = "turn_started"
+    TEXT_DELTA = "text_delta"
+    STATUS_UPDATE = "status_update"
+    TOOL_REQUESTED = "tool_requested"
+    TOOL_STARTED = "tool_started"
+    TOOL_PROGRESS = "tool_progress"
+    TOOL_COMPLETED = "tool_completed"
+    APPROVAL_REQUESTED = "approval_requested"
+    APPROVAL_RESOLVED = "approval_resolved"
+    ARTIFACT_EMITTED = "artifact_emitted"
+    CHECKPOINT_CREATED = "checkpoint_created"
+    CONTEXT_COMPACTED = "context_compacted"
+    USAGE_RECORDED = "usage_recorded"
+    TURN_INTERRUPTED = "turn_interrupted"
+    TURN_COMPLETED = "turn_completed"
+    TURN_FAILED = "turn_failed"
+    SESSION_ARCHIVED = "session_archived"
+    SESSION_DELETED = "session_deleted"
+
+
+class AiEventSource(StrEnum):
+    """Origin subsystem emitting an append-only durable AI event."""
+
+    API = "api"
+    WORKFLOW = "workflow"
+    PROVIDER = "provider"
+    TOOL = "tool"
+    APPROVAL = "approval"
+    WEBHOOK = "webhook"
+
+
+class AiToolCallStatus(StrEnum):
+    """Authorization and execution lifecycle for an AI tool call."""
+
+    REQUESTED = "requested"
+    APPROVED = "approved"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    DENIED = "denied"
+    CANCELLED = "cancelled"
+
+
+class AiToolScope(StrEnum):
+    """Allowlisted capability scopes for durable AI tools."""
+
+    WORKSPACE_READ = "workspace.read"
+    BRAND_READ = "brand.read"
+    ASSET_READ = "asset.read"
+    CONTENT_WRITE = "content.write"
+    VIDEO_GENERATE = "video.generate"
+    PUBLISH_PREPARE = "publish.prepare"
+    PUBLISH_EXECUTE = "publish.execute"
+    ADS_READ = "ads.read"
+    ADS_EXECUTE = "ads.execute"
+
+
+class AiApprovalType(StrEnum):
+    """High-impact runtime action categories requiring exact-hash human approval."""
+
+    PUBLISH = "publish"
+    MESSAGE = "message"
+    SPEND = "spend"
+    ACCOUNT_CHANGE = "account_change"
+    EXTERNAL_WRITE = "external_write"
+    SENSITIVE_DATA = "sensitive_data"
+
+
+class AiApprovalStatus(StrEnum):
+    """Lifecycle states for version-bound runtime approvals."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+    SUPERSEDED = "superseded"
+
+
+class AiArtifactStatus(StrEnum):
+    """Lifecycle states for typed workflow artifacts."""
+
+    DRAFT = "draft"
+    VALIDATED = "validated"
+    NEEDS_REVIEW = "needs_review"
+    APPROVED = "approved"
+    SUPERSEDED = "superseded"
+    FAILED = "failed"
+
+
+class AiProviderAttemptStatus(StrEnum):
+    """Execution states for individual provider call attempts."""
+
+    STARTED = "started"
+    SUCCEEDED = "succeeded"
+    RETRYABLE_FAILURE = "retryable_failure"
+    FATAL_FAILURE = "fatal_failure"
+    CANCELLED = "cancelled"
+
+
+class AiRetentionClass(StrEnum):
+    """Private object storage lifecycle retention tiers."""
+
+    TRANSIENT_PAYLOAD = "transient_payload"
+    EVENT_PAYLOAD = "event_payload"
+    CHECKPOINT = "checkpoint"
+    ATTACHMENT = "attachment"
+    ARTIFACT = "artifact"
+    AUDIT_REQUIRED = "audit_required"
+
+
+class AiMemoryScope(StrEnum):
+    """Isolated memory scopes preventing cross-tenant or cross-brand leakage."""
+
+    EPHEMERAL = "ephemeral"
+    SESSION = "session"
+    PROJECT = "project"
+    CLIENT = "client"
+    BRAND = "brand"
+    WORKSPACE = "workspace"
+
+
+class AiErrorClass(StrEnum):
+    """Normalized durable runtime error classification for retry/workflow decisions."""
+
+    FATAL = "fatal"
+    RETRYABLE = "retryable"
+    CANCELLED = "cancelled"
+    APPROVAL_REQUIRED = "approval_required"
+    PROVIDER_DISABLED = "provider_disabled"
+    SCHEMA_INVALID = "schema_invalid"
 
 
 class ErrorCode(StrEnum):
@@ -379,3 +606,13 @@ class ErrorCode(StrEnum):
     EXTERNAL_SERVICE_ERROR = "EXTERNAL_SERVICE_ERROR"
     SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE"
     INTERNAL_ERROR = "INTERNAL_ERROR"
+    AI_RUNTIME_DISABLED = "AI_RUNTIME_DISABLED"
+    AI_APPROVAL_REQUIRED = "AI_APPROVAL_REQUIRED"
+    AI_APPROVAL_EXPIRED = "AI_APPROVAL_EXPIRED"
+    AI_APPROVAL_SUBJECT_MISMATCH = "AI_APPROVAL_SUBJECT_MISMATCH"
+    AI_TOOL_NOT_ALLOWED = "AI_TOOL_NOT_ALLOWED"
+    AI_TOOL_SCOPE_DENIED = "AI_TOOL_SCOPE_DENIED"
+    AI_TURN_CANCELLED = "AI_TURN_CANCELLED"
+    AI_RETRYABLE_ERROR = "AI_RETRYABLE_ERROR"
+    AI_PAYLOAD_TOO_LARGE = "AI_PAYLOAD_TOO_LARGE"
+    AI_PROMPT_INJECTION_BLOCKED = "AI_PROMPT_INJECTION_BLOCKED"

@@ -124,6 +124,26 @@ class BaseAppSettings(BaseSettings):
     ads_kill_switch: bool = False
     ads_max_daily_budget_cents: int = 500_000
 
+    # Durable AI Runtime feature flags & lifecycle policy (default-off for safe rollout)
+    ai_runtime_durable: bool = False
+    ai_runtime_tools: bool = False
+    ai_runtime_approvals: bool = True
+    ai_event_retention_days: int = 90
+    ai_checkpoint_retention_days: int = 30
+    ai_artifact_retention_days: int = 365
+    ai_max_turn_attempts: int = 3
+    ai_stale_turn_heartbeat_seconds: int = 120
+    ai_payload_inline_max_bytes: int = 16_384
+    ai_persona_id: str = "musel"
+    ai_persona_version: str = "musel.v1"
+    workflow_vm: str = "quickjs"
+    vercel_workflow_base_url: str = ""
+    vercel_workflow_token: SecretStr = SecretStr("")
+    langfuse_enabled: bool = False
+    langfuse_host: str = ""
+    langfuse_public_key: str = ""
+    langfuse_secret_key: SecretStr = SecretStr("")
+
     def is_dev_env(self) -> bool:
         """Return True only when APP_ENV is an explicit development/local/test value."""
         normalized = self.app_env.strip().lower()
@@ -253,6 +273,25 @@ class BaseAppSettings(BaseSettings):
             "publishing_kill_switch": self.publishing_kill_switch,
             "ads_kill_switch": self.ads_kill_switch,
             "ads_max_daily_budget_cents": self.ads_max_daily_budget_cents,
+            "ai_runtime_durable": self.ai_runtime_durable,
+            "ai_runtime_tools": self.ai_runtime_tools,
+            "ai_runtime_approvals": self.ai_runtime_approvals,
+            "ai_event_retention_days": self.ai_event_retention_days,
+            "ai_checkpoint_retention_days": self.ai_checkpoint_retention_days,
+            "ai_max_turn_attempts": self.ai_max_turn_attempts,
+            "ai_persona_id": self.ai_persona_id,
+            "ai_persona_version": self.ai_persona_version,
+            "workflow_vm": self.workflow_vm,
+            "vercel_workflow_configured": bool(
+                self.vercel_workflow_base_url.strip()
+                and self.vercel_workflow_token.get_secret_value().strip()
+            ),
+            "langfuse_enabled": self.langfuse_enabled,
+            "langfuse_configured": bool(
+                self.langfuse_host.strip()
+                and self.langfuse_public_key.strip()
+                and self.langfuse_secret_key.get_secret_value().strip()
+            ),
         }
         scrubbed = scrub_secrets(raw)
         return scrubbed if isinstance(scrubbed, dict) else {}
