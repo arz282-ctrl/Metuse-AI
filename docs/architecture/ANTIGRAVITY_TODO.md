@@ -23,9 +23,11 @@ Consolidated from the Metuse AI planning documents (`Metuse AI durable data mode
 - [x] Implement `ProviderAdapter` protocol, `MuseProviderAdapter` wrapper, `ProviderCatalog`, `ProviderCircuitBreaker`, and `ProviderRouter` (`packages/ai_runtime/providers.py`).
 - [x] Enforce 429/5xx jittered backoff, kill switch, attempt ledger, and strict prohibition on silent provider switching for approved external actions.
 
-### 5. Durable Workflow Execution (Vercel Workflows + Swappable Executor)
+### 5. Durable Workflow Execution (Vercel Workflows + FastAPI Default Bridge)
+- [x] Confirm **Vercel Workflows** as the launch workflow execution target and **FastAPI** as the default primary system-of-record API (`docs/architecture/decisions.md`).
 - [x] Implement `DurableRunExecutor`, `LocalDurableExecutor`, `VercelWorkflowExecutor`, and stale-turn heartbeat watchdog (`packages/ai_runtime/executor.py`).
-- [x] Build TypeScript Vercel Workflows package (`packages/ai_workflows/`) passing blob refs, handling approval hooks, retryable vs fatal errors, and cancellation.
+- [x] Build TypeScript Vercel Workflows package (`packages/ai_workflows/`) including `noopWorkflow`, `startSessionWorkflow`, `executeTurnWorkflow`, `awaitApprovalWorkflow`, `delegateSpecialistWorkflow`, and Web-Standard `createVercelWorkflowHandler` (`packages/ai_workflows/src/bridge_handler.ts`) with automated TypeScript test suite (`packages/ai_workflows/tests/workflows_and_bridge.test.ts`).
+- [x] Implement `VERCEL_WORKFLOW_TOKEN`-authenticated FastAPI step callback routes (`apps/api/routes/ai_workflows.py`: `/events`, `/stage-input`, `/provider-call`, `/tool-calls/{id}/execute`) with idempotency, `BlobRef` SHA-256 verification, and exact-hash approval gating (`tests/unit/test_ai_workflow_callbacks.py`).
 
 ### 6. Event Replay API & Reconnecting Live UI
 - [x] Implement transactional append-only `EventStore`, `rebuild_session_projection()`, and SSE frame formatting (`packages/ai_runtime/events.py`).
@@ -53,24 +55,19 @@ Consolidated from the Metuse AI planning documents (`Metuse AI durable data mode
 - LangGraph inside worker activities for complex cyclic subagent graphs.
 - Nango OAuth connectors, Guardrails AI layered validators, signed internal MCP catalog, Unleash flag control plane, Arize Phoenix evaluation comparison, and monthly `ai_events` partitioning.
 
-## Verification evidence — 2026-12-07 (Muse Code session)
+## Verification evidence — 2026-12-11 (Antigravity session)
 
-- `ruff format --check .`: 193 files formatted. `ruff check .`: all checks passed.
-- `mypy apps packages database tests` (strict): no issues in 148 source files.
-- `pytest tests/unit`: 145 passed, including 39 AI runtime tests
-  (`test_ai_runtime_core`, `test_ai_runtime_api`,
-  `test_ai_runtime_storage_and_providers`, `test_durable_ai_schema`)
-  and 45 Meta/LLM suites (`phase2_workers_and_muse`,
-  `phase5_meta_connections`, `phase6_publishing`, `phase7_ads`,
-  `phase8_social_auth_and_capi`, `sprint_a_live_meta_and_storage`).
-- `alembic heads`: single head `0014_ai_runtime_rls`.
-- Web: `tsc --noEmit` clean, `pnpm run build` 19 static routes
-  (`/`, `/ai`, `/ads`, `/connections`, `/studio`, `/video`, ...).
-- Live-execution wiring verified in code (`apps/api/deps.py` resolves
-  `LiveMetaAdsClient` / `LiveMetaPublisherClient` / `LiveMuseAdapter`
-  from settings when modes are `live`); no live credentials in repo,
-  so mock-mode tests are the executed evidence and live Meta/Muse calls
-  remain owner-gated (Meta App Review + `MUSE_API_KEY`).
-- Still owner-gated (not code): Phase 11 pilot rollout (Sentry alerts
-  content, 20 internal runs, pilot cohort), Meta App Review approvals,
-  production env values in Render.
+- **Architectural decisions confirmed & recorded (`docs/architecture/decisions.md`):**
+  - Vercel Workflows (`@metuse/ai-workflows`) confirmed as launch durable workflow runtime behind `DurableRunExecutor`.
+  - FastAPI confirmed as default primary API and system-of-record gateway (`apps/api/routes/ai_*.py`).
+- **Database & RLS:**
+  - Added migration `0015_ai_turn_session_fk.py` binding all 7 AI child-table turn foreign keys to `(workspace_id, session_id, turn_id)`.
+  - `alembic heads`: single head `0015_ai_turn_session_fk` (verified `upgrade head -> downgrade -1 -> upgrade head` and `database/tests/ai_runtime_rls.sql` on live PostgreSQL 17 with `ON_ERROR_STOP=1`).
+- **Python quality & tests:**
+  - `ruff format --check .`: 196 files formatted. `ruff check .`: all checks passed.
+  - `mypy apps packages database tests` (strict): no issues in 151 source files.
+  - `pytest tests/unit`: 150 passed (including 4 new FastAPI workflow-callback tests in `tests/unit/test_ai_workflow_callbacks.py`).
+- **Vercel Workflows TypeScript package & Web:**
+  - `npm --prefix packages/ai_workflows test`: `tsc` clean + `ALL_AI_WORKFLOW_TESTS_PASSED (4/4)` (added to `.github/workflows/ci.yml`).
+  - `apps/web`: `pnpm lint` clean, `pnpm exec tsc --noEmit` clean, `pnpm run build` 19 static routes with monochrome brand palette.
+- **Still owner-gated (not code):** Phase 11 live pilot rollout (Sentry/cost/stuck-run alert thresholds, 20 live internal runs, pilot cohort), live Meta App Review + `MUSE_API_KEY`, and production env secrets in Render/Vercel.
