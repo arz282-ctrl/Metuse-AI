@@ -118,7 +118,7 @@ export default function PublishingAndAnalyticsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Publishing & Insights</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Approval-gated Instagram publishing with zero-duplicate retry verification and synced organic insights.
           </p>
         </div>

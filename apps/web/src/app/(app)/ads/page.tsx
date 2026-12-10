@@ -298,7 +298,7 @@ export default function AdsConsolePage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Ads Read & Controlled Execution</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Strictly separated from organic publishing. Zero automatic spend increases; every campaign or budget mutation requires explicit human approval and append-only audit logging.
           </p>
         </div>

@@ -221,7 +221,7 @@ export default function VideoStudioPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Video Studio</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Unified provider-independent gateway for text-to-video and image-to-video jobs.
           </p>
         </div>
@@ -329,7 +329,7 @@ export default function VideoStudioPage() {
                       </option>
                     ))}
                   </select>
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-primary hover:text-foreground">
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-neutral-900 hover:text-foreground">
                     {uploadingRef ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -503,7 +503,7 @@ export default function VideoStudioPage() {
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                         <div
-                          className="h-full bg-primary transition-all"
+                          className="h-full bg-neutral-900 transition-all"
                           style={{ width: `${Math.min(100, Math.max(0, job.progress_pct))}%` }}
                         />
                       </div>

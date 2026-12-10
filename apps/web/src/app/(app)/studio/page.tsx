@@ -255,7 +255,7 @@ export default function CloudStudioPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Cloud Studio & Approvals</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Backend timeline editing, Ucuts/FFmpeg isolated rendering, automated Media QA, and version-bound sign-off.
           </p>
         </div>
@@ -433,7 +433,7 @@ export default function CloudStudioPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldAlert className="h-4 w-4 text-amber-400" />
+                <ShieldAlert className="h-4 w-4 text-neutral-500" />
                 Version-Bound Approvals ({approvals.length})
               </CardTitle>
               <CardDescription>
@@ -497,7 +497,7 @@ export default function CloudStudioPage() {
                       )}
                     </div>
                     {appr.invalidated_reason && (
-                      <p className="text-xs text-amber-400">
+                      <p className="text-xs text-neutral-500">
                         Invalidated: {appr.invalidated_reason}
                       </p>
                     )}

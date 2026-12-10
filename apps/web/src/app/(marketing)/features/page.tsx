@@ -37,7 +37,7 @@ export default function FeaturesPage() {
                 className="h-full scroll-mt-24 rounded-xl border border-border bg-card p-6 sm:p-8"
               >
                 <div className="flex items-center gap-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white">
                     <feature.icon className="h-5 w-5" />
                   </span>
                   <div>

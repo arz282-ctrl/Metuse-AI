@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="space-y-6">
         <div className="flex items-center justify-between px-2">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white shadow-sm">
               <Sparkles className="h-4 w-4" />
             </div>
             <div>
@@ -73,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="rounded-md p-1 text-muted-foreground hover:bg-accent lg:hidden"
+            className="rounded-md p-1 text-muted-foreground hover:bg-neutral-200 lg:hidden"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
@@ -119,8 +119,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-primary/15 text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    ? "bg-neutral-900/10 text-neutral-900"
+                    : "text-muted-foreground hover:bg-neutral-200 hover:text-neutral-900"
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" />
@@ -194,7 +194,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-accent lg:hidden"
+              className="rounded-md p-1.5 text-neutral-400 hover:bg-neutral-800 lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-5 w-5" />

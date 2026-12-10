@@ -41,7 +41,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-900 text-white">
             <Sparkles className="h-4 w-4" />
           </div>
           <div>
@@ -104,7 +104,7 @@ export default function LoginPage() {
             </div>
             <p className="text-center text-xs text-muted-foreground">
               New to Metuse AI?{" "}
-              <Link href="/register" className="font-medium text-indigo-400 hover:underline">
+              <Link href="/register" className="font-medium text-neutral-900 hover:underline">
                 Create an account
               </Link>
             </p>

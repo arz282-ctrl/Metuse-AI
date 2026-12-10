@@ -34,7 +34,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
         <div className="w-full max-w-md space-y-4">
           <Alert variant="destructive">{error}</Alert>
           <div className="flex gap-2">
-            <Button onClick={() => void refreshSession()}>Retry connection</Button>
+            <Button onClick={() => void refreshSession()} className="bg-white text-black hover:bg-neutral-200">Retry connection</Button>
             <Button variant="outline" onClick={() => router.replace("/login")}>
               Go to Sign In
             </Button>
