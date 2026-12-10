@@ -13,7 +13,8 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "../../apps/web/node_modules/.bin/tsc -p tsconfig.test.json && node -e \"require('fs').writeFileSync('dist/package.json', JSON.stringify({type:'commonjs'}))\" && node dist/tests/workflows_and_bridge.test.js && rm -rf dist"
   },
   "peerDependencies": {
     "workflow": "^4.0.0"

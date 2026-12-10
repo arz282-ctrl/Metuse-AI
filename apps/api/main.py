@@ -17,6 +17,7 @@ from apps.api.routes import (
     ai_approvals,
     ai_events,
     ai_sessions,
+    ai_workflows,
     approvals,
     audit,
     auth,
@@ -90,6 +91,11 @@ def create_app(
             "Cache-Control",
             "X-Request-Id",
             "Idempotency-Key",
+            "X-Metuse-Workflow-Run-Id",
+            "X-Metuse-Deployment-Id",
+            "X-Metuse-Workspace-Id",
+            "X-Metuse-Session-Id",
+            "X-Metuse-Turn-Id",
         ],
     )
 
@@ -133,6 +139,7 @@ def create_app(
     app.include_router(ai_sessions.router)
     app.include_router(ai_events.router)
     app.include_router(ai_approvals.router)
+    app.include_router(ai_workflows.router)
     return app
 
 

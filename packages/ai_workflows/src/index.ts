@@ -61,4 +61,17 @@ export { executeToolStep } from "./steps/execute_tool";
 export { approvalHookToken, awaitApprovalWorkflow } from "./await_approval";
 export { executeTurnWorkflow } from "./execute_turn";
 export { delegateSpecialistWorkflow } from "./delegate_specialist";
-export { sessionSignalHookToken, metuseSessionWorkflow } from "./metuse_session";
+export {
+  sessionSignalHookToken,
+  metuseSessionWorkflow,
+  startSessionWorkflow,
+} from "./metuse_session";
+export {
+  noopWorkflow,
+  type NoopWorkflowInput,
+  type NoopWorkflowOutput,
+} from "./noop";
+export {
+  createVercelWorkflowHandler,
+  type VercelWorkflowBridgeConfig,
+} from "./bridge_handler";
