@@ -89,7 +89,7 @@ uv run pytest tests/integration -v   # requires live PostgreSQL 16 (Supabase or 
 | 7 - Ads read & controlled execution + 18-test acceptance | Complete ([report](docs/phase-7/PHASE_7_AND_ACCEPTANCE_REPORT.md)) |
 | 8 - Social auth (Meta/Google), prompt ads, CAPI + production hardening | Complete ([report](docs/phase-8/PHASE_8_REPORT.md)) |
 | Sprint A - Live publisher, S3 guard, global webhooks, token longevity, ads fixes | Complete ([report](docs/sprint-a/SPRINT_A_REPORT.md)) |
-| Durable AI Runtime - 9-table schema, RLS, checkpointed executor, approvals, SSE console | Complete (code in `packages/ai_runtime/`, migrations `0013`–`0014`, 39 AI runtime tests) |
+| Durable AI Runtime - 9-table schema, RLS, checkpointed executor, approvals, SSE console, Vercel Workflows <-> FastAPI bridge | Complete (code in `packages/ai_runtime/`, `packages/ai_workflows/`, `apps/api/routes/ai_workflows.py`, migrations `0013`–`0015`, 44 Python AI runtime tests + 4 TypeScript workflow tests) |
 
 ## Public launch checklist (consumer-facing)
 
@@ -97,8 +97,9 @@ uv run pytest tests/integration -v   # requires live PostgreSQL 16 (Supabase or 
 uv run ruff format --check . && uv run ruff check .
 uv run mypy apps packages database tests
 uv run pytest tests/unit -v
-uv run alembic upgrade head  # single head: 0014_ai_runtime_rls
-cd apps/web && pnpm exec tsc --noEmit && pnpm run build
+uv run alembic upgrade head  # single head: 0015_ai_turn_session_fk
+cd apps/web && pnpm lint && pnpm exec tsc --noEmit && pnpm run build
+npm --prefix packages/ai_workflows test
 ```
 
 ## License

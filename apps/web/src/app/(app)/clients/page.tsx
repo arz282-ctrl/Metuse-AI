@@ -44,12 +44,12 @@ export default function ClientsPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Clients</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Tenant-scoped client accounts for {activeWorkspace?.workspace_name ?? "your workspace"}.
           </p>
         </div>
         <Link href="/onboarding/client">
-          <Button size="sm">
+          <Button size="sm" className="bg-white text-black hover:bg-neutral-200">
             <PlusCircle className="h-4 w-4" />
             New Client
           </Button>

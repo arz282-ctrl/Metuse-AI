@@ -246,7 +246,11 @@ def test_ai_messages_checkpoints_and_events_schema() -> None:
         "ai_sessions.workspace_id",
         "ai_sessions.id",
     )
-    assert msg_fks[("workspace_id", "turn_id")] == ("ai_turns.workspace_id", "ai_turns.id")
+    assert msg_fks[("workspace_id", "session_id", "turn_id")] == (
+        "ai_turns.workspace_id",
+        "ai_turns.session_id",
+        "ai_turns.id",
+    )
     assert _index_map("ai_messages")["ix_ai_messages_session_ordinal"] == (
         ("session_id", "ordinal"),
         False,
@@ -276,7 +280,11 @@ def test_ai_messages_checkpoints_and_events_schema() -> None:
         "ai_sessions.workspace_id",
         "ai_sessions.id",
     )
-    assert ckpt_fks[("workspace_id", "turn_id")] == ("ai_turns.workspace_id", "ai_turns.id")
+    assert ckpt_fks[("workspace_id", "session_id", "turn_id")] == (
+        "ai_turns.workspace_id",
+        "ai_turns.session_id",
+        "ai_turns.id",
+    )
     assert _index_map("ai_checkpoints")["ix_ai_checkpoints_session_sequence"] == (
         ("session_id", "sequence"),
         False,
@@ -310,7 +318,11 @@ def test_ai_messages_checkpoints_and_events_schema() -> None:
         "ai_sessions.workspace_id",
         "ai_sessions.id",
     )
-    assert ev_fks[("workspace_id", "turn_id")] == ("ai_turns.workspace_id", "ai_turns.id")
+    assert ev_fks[("workspace_id", "session_id", "turn_id")] == (
+        "ai_turns.workspace_id",
+        "ai_turns.session_id",
+        "ai_turns.id",
+    )
     ev_indexes = _index_map("ai_events")
     assert ev_indexes["ix_ai_events_session_sequence"] == (("session_id", "sequence"), False)
     assert ev_indexes["ix_ai_events_ws_created"] == (("workspace_id", "created_at"), False)
@@ -464,11 +476,11 @@ def test_alembic_migrations_0013_and_0014_chain_and_security_controls() -> None:
     assert callable(m0014.upgrade)
     assert callable(m0014.downgrade)
 
-    # Verify full Alembic script directory has a single clean head at 0014_ai_runtime_rls
+    # Verify full Alembic script directory has a single clean head at 0015_ai_turn_session_fk
     alembic_cfg = Config()
     alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "database" / "migrations"))
     script_dir = ScriptDirectory.from_config(alembic_cfg)
-    assert script_dir.get_heads() == ["0014_ai_runtime_rls"]
+    assert script_dir.get_heads() == ["0015_ai_turn_session_fk"]
 
     src_0013 = (MIGRATIONS_DIR / "0013_durable_ai_runtime.py").read_text(encoding="utf-8")
     for tbl in EXPECTED_AI_RUNTIME_TABLES:
@@ -492,6 +504,41 @@ def test_alembic_migrations_0013_and_0014_chain_and_security_controls() -> None:
     assert "SECURITY DEFINER" in src_0014
     assert "REVOKE UPDATE, TRUNCATE ON public.ai_events" in src_0014
     assert "def downgrade()" in src_0014
+
+
+def test_migration_0015_binds_turn_references_to_session() -> None:
+    m0015 = _load_migration("0015_ai_turn_session_fk.py")
+
+    assert m0015.revision == "0015_ai_turn_session_fk"
+    assert m0015.down_revision == "0014_ai_runtime_rls"
+    assert callable(m0015.upgrade)
+    assert callable(m0015.downgrade)
+
+    # ORM: ai_turns exposes the composite unique key the child FKs target.
+    assert ("workspace_id", "session_id", "id") in _unique_col_sets("ai_turns")
+
+    # ORM: every child table references the turn through its own session.
+    child_tables = (
+        "ai_messages",
+        "ai_checkpoints",
+        "ai_events",
+        "ai_tool_calls",
+        "ai_approvals",
+        "ai_artifacts",
+        "ai_provider_attempts",
+    )
+    for table_name in child_tables:
+        fk_map = _composite_fk_map(table_name)
+        assert fk_map.get(("workspace_id", "session_id", "turn_id")) == (
+            "ai_turns.workspace_id",
+            "ai_turns.session_id",
+            "ai_turns.id",
+        ), f"{table_name} turn reference is not session-scoped"
+
+    src_0015 = (MIGRATIONS_DIR / "0015_ai_turn_session_fk.py").read_text(encoding="utf-8")
+    assert "uq_ai_turns_ws_session_id" in src_0015
+    assert "fk_ai_messages_ws_session_turn" in src_0015
+    assert "def downgrade()" in src_0015
 
 
 def test_sql_rls_test_suite_covers_positive_negative_and_append_only() -> None:

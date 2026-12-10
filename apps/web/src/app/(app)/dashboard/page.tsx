@@ -80,13 +80,13 @@ export default function DashboardPage() {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{activeWorkspace.workspace_name}</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Phase 1 cloud foundation · Role: <span className="text-foreground">{activeWorkspace.role_name}</span>
           </p>
         </div>
         <div className="flex gap-2">
           <Link href="/onboarding/client">
-            <Button size="sm">
+            <Button size="sm" className="bg-white text-black hover:bg-neutral-200">
               <PlusCircle className="h-4 w-4" />
               Onboard Client
             </Button>

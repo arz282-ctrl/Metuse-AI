@@ -25,8 +25,8 @@ Date: 2026-11-25. Source of truth: `implementation.md` (renamed from `implementa
 | Database | PostgreSQL, UUID PKs, row-level security + app authorization |
 | Cache | Redis |
 | Storage | S3-compatible interface; MinIO locally; cloud adapter later |
-| Workflows | Temporal (self-hosted dev server locally) |
-| AI | Typed internal orchestrator; Meta Muse adapter at `https://api.meta.ai/v1`; mock adapter for tests |
+| Workflows | Vercel Workflows (`@metuse/ai-workflows`) confirmed for launch behind `DurableRunExecutor`; Temporal retained as future swap option |
+| AI | Typed internal orchestrator; FastAPI confirmed as default system-of-record API; Meta Muse adapter at `https://api.meta.ai/v1`; mock adapter for tests |
 | Video | Provider-independent gateway; mock first; Runway Dev / Gemini Omni Flash / Kling candidates; never the shut-down Veo 3.1 Preview IDs |
 | Editing | Ucuts adapter (allowlisted ops) + FFmpeg in isolated, non-root, network-less workers |
 | Meta | Unified Login; separate adapters for Muse, Graph/Instagram, Marketing API; secrets in secret manager, only refs in DB |
@@ -53,7 +53,8 @@ Date: 2026-11-25. Source of truth: `implementation.md` (renamed from `implementa
 |---|---|---|---|
 | 1 | Existing repo vs empty | Empty; new repo | Resolved |
 | 2 | Cloud provider/region | Undecided; keep behind interfaces | Needs owner input |
-| 3 | Temporal hosting | Self-hosted locally; Cloud vs self-hosted later | Default recorded - confirm |
+| 3 | Durable workflow runtime | Vercel Workflows confirmed for launch behind `DurableRunExecutor` (`LocalDurableExecutor` fallback locally; Temporal swap option retained) | Resolved (2026-12-11) |
+| 3b | Primary runtime API | FastAPI confirmed as default primary API & system-of-record gateway (`apps/api/routes/ai_*.py`, including `VERCEL_WORKFLOW_TOKEN`-authenticated step callbacks) | Resolved (2026-12-11) |
 | 4 | First video provider | Mock first; Runway Dev if account/terms pass | Needs account access |
 | 5 | Meta app ownership / App Review | Unknown | Needs owner input |
 | 6 | First Meta release scope | Instagram organic publishing only | Default recorded - confirm |

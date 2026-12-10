@@ -1142,7 +1142,7 @@ function AiRuntimeConsole() {
               )}
             </span>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-neutral-400">
             Durable sessions with cursor-based SSE replay, gap detection, exact-hash approval
             gates, typed artifacts, and context headroom checkpoints.
           </p>
@@ -1173,6 +1173,7 @@ function AiRuntimeConsole() {
           <Button
             type="button"
             size="sm"
+            className="bg-white text-black hover:bg-neutral-200"
             onClick={() => setShowNewSessionForm((prev) => !prev)}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -1188,7 +1189,7 @@ function AiRuntimeConsole() {
         <Card className="border-primary/30">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-primary" />
+              <Sparkles className="h-4 w-4 text-neutral-900" />
               Start New Durable Session
             </CardTitle>
             <CardDescription>
@@ -1318,12 +1319,12 @@ function AiRuntimeConsole() {
                           className={cn(
                             "w-full rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                             isSelected
-                              ? "border-primary bg-primary/8 shadow-2xs"
+                              ? "border-neutral-900 bg-neutral-100 shadow-2xs"
                               : "border-border bg-card hover:bg-muted/40"
                           )}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="truncate text-xs font-semibold text-foreground">
+                            <p className="truncate text-xs font-semibold text-neutral-900">
                               {session.title || `Session ${session.id.slice(0, 8)}`}
                             </p>
                             <span
@@ -1560,7 +1561,7 @@ function AiRuntimeConsole() {
                             {/* Turn Header + User Prompt */}
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
                               <div className="flex items-center gap-2 text-xs">
-                                <span className="rounded bg-primary/12 px-2 py-0.5 font-mono font-semibold text-primary">
+                                <span className="rounded bg-neutral-900/10 px-2 py-0.5 font-mono font-semibold text-neutral-900">
                                   Turn #{turn.turn_number}
                                 </span>
                                 {turn.provider && (
@@ -1592,8 +1593,8 @@ function AiRuntimeConsole() {
                             </div>
 
                             {/* User Prompt */}
-                            <div className="rounded-lg border border-primary/20 bg-primary/6 px-3.5 py-2.5">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                            <div className="rounded-lg border border-neutral-900/20 bg-neutral-900/5 px-3.5 py-2.5">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-900">
                                 User Request
                               </p>
                               <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
@@ -1682,7 +1683,7 @@ function AiRuntimeConsole() {
                               className="flex items-center justify-between gap-2 rounded px-1.5 py-0.5 hover:bg-card"
                             >
                               <span className="truncate text-foreground">
-                                <span className="text-primary">#{evt.sequence}</span>{" "}
+                                <span className="text-neutral-900">#{evt.sequence}</span>{" "}
                                 {evt.event_type}{" "}
                                 <span className="text-muted-foreground">({evt.source})</span>
                               </span>
@@ -1806,7 +1807,7 @@ function AiRuntimeConsole() {
           <Card>
             <CardHeader className="p-4 pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Cpu className="h-4 w-4 text-primary" aria-hidden="true" />
+                <Cpu className="h-4 w-4 text-neutral-900" aria-hidden="true" />
                 Context & Headroom
               </CardTitle>
               <CardDescription className="text-xs">
@@ -1842,7 +1843,7 @@ function AiRuntimeConsole() {
                             ? "bg-red-500"
                             : utilizationPct >= 70
                               ? "bg-amber-500"
-                              : "bg-primary"
+                              : "bg-neutral-500"
                         )}
                         style={{ width: `${utilizationPct}%` }}
                       />
@@ -1947,7 +1948,7 @@ function AiRuntimeConsole() {
           <Card>
             <CardHeader className="p-4 pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <GitCommitHorizontal className="h-4 w-4 text-primary" aria-hidden="true" />
+                <GitCommitHorizontal className="h-4 w-4 text-neutral-900" aria-hidden="true" />
                 Checkpoints & Replay
               </CardTitle>
               <CardDescription className="text-xs">

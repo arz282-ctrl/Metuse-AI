@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -20,10 +21,13 @@ from packages.ai_runtime.contracts import (
     AiSessionRecord,
     AiToolCallRecord,
     AiTurnRecord,
+    BlobRef,
     ContextReading,
     ProviderPolicy,
     ProviderRequest,
+    ToolInvocation,
     TraceContext,
+    compute_sha256,
 )
 from packages.ai_runtime.events import InMemoryEventStore, detect_gap, rebuild_session_projection
 from packages.ai_runtime.executor import (
@@ -47,8 +51,12 @@ from packages.muse_adapter import MuseAdapter
 from packages.shared.config import BaseAppSettings
 from packages.shared.context import TenantContext
 from packages.shared.enums import (
+    AiApprovalStatus,
+    AiApprovalType,
+    AiArtifactStatus,
     AiEventSource,
     AiEventType,
+    AiRetentionClass,
     AiRuntimeKind,
     AiSessionStatus,
     AiToolCallStatus,
@@ -61,8 +69,10 @@ from packages.shared.enums import (
     WorkerTaskType,
 )
 from packages.shared.errors import (
+    BadRequestError,
     ConflictError,
     NotFoundError,
+    PermissionDeniedError,
     ServiceUnavailableError,
     WorkspaceAccessDeniedError,
     WorkspaceContextRequiredError,
@@ -212,6 +222,11 @@ class AiRuntimeService:
         self._session_blobs: dict[UUID, list[str]] = {}
         self._tool_calls_by_id: dict[UUID, AiToolCallRecord] = {}
         self._session_artifacts: dict[UUID, list[AiArtifactRecord]] = {}
+        self._workflow_events_by_idem: dict[tuple[UUID, UUID, str], AiEventRecord] = {}
+        self._workflow_staged_tools: dict[tuple[UUID, UUID], list[dict[str, Any]]] = {}
+        self._workflow_provider_by_idem: dict[tuple[UUID, UUID, str], dict[str, Any]] = {}
+        self._workflow_tool_by_idem: dict[tuple[UUID, str], dict[str, Any]] = {}
+        self._workflow_managed_approvals: set[UUID] = set()
 
     def _require_ctx(self, ctx: TenantContext, permission: str) -> tuple[UUID, UUID, RoleName]:
         if ctx.workspace_id is None or ctx.user_id is None or ctx.role_name is None:
@@ -672,6 +687,53 @@ class AiRuntimeService:
     ) -> ApprovalResolveOut:
         self._require_durable_enabled()
         workspace_id, user_id, role_name = self._require_ctx(ctx, "ai:approve")
+        with self._lock:
+            is_workflow_approval = approval_id in self._workflow_managed_approvals
+
+        if is_workflow_approval and not self.executor.is_remote_enabled:
+            approval = self.approval_service.resolve_approval(
+                approval_id,
+                workspace_id=workspace_id,
+                reviewer_user_id=user_id,
+                reviewer_role=role_name,
+                decision=decision,
+                review_notes=review_notes,
+                expected_subject_sha256=expected_subject_sha256,
+            )
+            evt = self.event_store.append_event(
+                approval.session_id,
+                workspace_id=workspace_id,
+                turn_id=approval.turn_id,
+                event_type=AiEventType.APPROVAL_RESOLVED,
+                payload={
+                    "approval_id": str(approval.id),
+                    "decision": decision,
+                    "status": approval.status.value,
+                    "reviewer_user_id": str(user_id),
+                    "subject_sha256": approval.subject_sha256,
+                },
+                source=AiEventSource.APPROVAL,
+            )
+            updated_session = self._sync_session_projection(
+                approval.session_id, workspace_id=workspace_id
+            )
+            return ApprovalResolveOut(
+                approval=approval,
+                resumed_session=updated_session,
+                events=[evt],
+            )
+
+        if self.executor.is_remote_enabled:
+            self.approval_service.resolve_approval(
+                approval_id,
+                workspace_id=workspace_id,
+                reviewer_user_id=user_id,
+                reviewer_role=role_name,
+                decision=decision,
+                review_notes=review_notes,
+                expected_subject_sha256=expected_subject_sha256,
+            )
+
         result = self.executor.resolve_approval_and_resume(
             approval_id,
             workspace_id=workspace_id,
@@ -690,6 +752,457 @@ class AiRuntimeService:
             resumed_session=updated_session,
             events=result.events,
         )
+
+    def _record_session_blob(self, session_id: UUID, key: str) -> None:
+        with self._lock:
+            keys = self._session_blobs.setdefault(session_id, [])
+            if key not in keys:
+                keys.append(key)
+
+    def workflow_persist_event(
+        self,
+        *,
+        workspace_id: UUID,
+        session_id: UUID,
+        event_type: AiEventType,
+        source: AiEventSource,
+        visibility: AiVisibility,
+        payload: dict[str, Any],
+        idempotency_key: str,
+        turn_id: UUID | None = None,
+        payload_blob_ref: str | None = None,
+    ) -> AiEventRecord:
+        """Idempotently persist an event emitted by an authorized Vercel Workflow step."""
+        self._require_durable_enabled()
+        self._get_session_scoped(session_id, workspace_id=workspace_id)
+        idem = idempotency_key.strip()
+        if not idem:
+            raise BadRequestError("Idempotency-Key is required for workflow event persistence")
+
+        cache_key = (workspace_id, session_id, idem)
+        with self._lock:
+            existing = self._workflow_events_by_idem.get(cache_key)
+        if existing is not None:
+            return existing
+
+        event = self.event_store.append_event(
+            session_id,
+            workspace_id=workspace_id,
+            turn_id=turn_id,
+            event_type=event_type,
+            source=source,
+            visibility=visibility,
+            payload=payload,
+            payload_blob_ref=payload_blob_ref,
+        )
+        with self._lock:
+            self._workflow_events_by_idem[cache_key] = event
+        self._sync_session_projection(session_id, workspace_id=workspace_id)
+        return event
+
+    def workflow_stage_turn_input(
+        self,
+        *,
+        workspace_id: UUID,
+        session_id: UUID,
+        turn_id: UUID,
+        user_message: str,
+        tool_requests: list[dict[str, Any]] | None = None,
+        constraints: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Stage immutable prompt and planned-tool BlobRefs in private object storage."""
+        self._require_durable_enabled()
+        self._get_session_scoped(session_id, workspace_id=workspace_id)
+
+        prompt_payload = {
+            "user_message": user_message,
+            "constraints": dict(constraints or {}),
+        }
+        prompt_blob = self.blob_store.write_json_blob(
+            workspace_id=workspace_id,
+            session_id=session_id,
+            turn_id=turn_id,
+            kind="turn_input",
+            payload=prompt_payload,
+            retention_class=AiRetentionClass.TRANSIENT_PAYLOAD,
+        )
+        self._record_session_blob(session_id, prompt_blob.key)
+
+        planned_tools: list[dict[str, Any]] = []
+        for idx, raw_tool in enumerate(tool_requests or []):
+            tc_id = UUID(str(raw_tool.get("tool_call_id") or uuid4()))
+            t_name = str(raw_tool.get("tool_name") or "").strip()
+            t_ver = str(raw_tool.get("tool_version") or "1.0.0").strip()
+            raw_scopes = raw_tool.get("requested_scope") or []
+            scopes = [AiToolScope(str(s)).value for s in raw_scopes]
+            raw_args = raw_tool.get("arguments")
+            args: dict[str, Any] = dict(raw_args) if isinstance(raw_args, dict) else {}
+            t_idem = str(raw_tool.get("idempotency_key") or f"turn-{turn_id}:tool:{idx}")
+
+            tool_blob = self.blob_store.write_json_blob(
+                workspace_id=workspace_id,
+                session_id=session_id,
+                turn_id=turn_id,
+                kind="turn_input",
+                payload={"tool_name": t_name, "arguments": args},
+                retention_class=AiRetentionClass.TRANSIENT_PAYLOAD,
+            )
+            self._record_session_blob(session_id, tool_blob.key)
+            planned_tools.append(
+                {
+                    "toolCallId": str(tc_id),
+                    "toolName": t_name,
+                    "toolVersion": t_ver,
+                    "requestedScope": scopes,
+                    "inputBlobRef": tool_blob.model_dump(mode="json"),
+                    "inputSha256": tool_blob.sha256,
+                    "idempotencyKey": t_idem,
+                }
+            )
+
+        with self._lock:
+            self._workflow_staged_tools[(workspace_id, turn_id)] = list(planned_tools)
+
+        return {
+            "session_id": str(session_id),
+            "turn_id": str(turn_id),
+            "prompt_blob_ref": prompt_blob.model_dump(mode="json"),
+            "request_sha256": prompt_blob.sha256,
+            "planned_tools": planned_tools,
+        }
+
+    def workflow_provider_call(
+        self,
+        *,
+        workspace_id: UUID,
+        session_id: UUID,
+        turn_id: UUID,
+        capability: str,
+        output_schema_id: str,
+        prompt_version: str,
+        prompt_blob_ref: BlobRef,
+        request_sha256: str,
+        idempotency_key: str,
+        primary_provider: str = "meta_muse",
+        primary_model: str | None = None,
+        is_approved_external_action: bool = False,
+        workflow_run_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Execute a tenant-verified provider call from a Vercel Workflow step via BlobRefs."""
+        self._require_durable_enabled()
+        session_record = self._get_session_scoped(session_id, workspace_id=workspace_id)
+        idem = idempotency_key.strip()
+        if not idem:
+            raise BadRequestError("Idempotency-Key is required for workflow provider calls")
+
+        cache_key = (workspace_id, session_id, idem)
+        with self._lock:
+            cached = self._workflow_provider_by_idem.get(cache_key)
+        if cached is not None:
+            return cached
+
+        raw_prompt = self.blob_store.read_and_verify_blob(
+            prompt_blob_ref.key,
+            workspace_id=workspace_id,
+            expected_sha256=prompt_blob_ref.sha256,
+            session_id=session_id,
+        )
+        parsed_prompt = json.loads(raw_prompt.decode("utf-8"))
+        user_prompt = (
+            str(parsed_prompt.get("user_message") or "")
+            if isinstance(parsed_prompt, dict)
+            else str(parsed_prompt)
+        )
+
+        policy = session_record.provider_policy.model_copy(
+            update={
+                "primary_provider": primary_provider
+                or session_record.provider_policy.primary_provider,
+                "primary_model": primary_model or session_record.provider_policy.primary_model,
+            }
+        )
+        if not policy.fallback_providers and "meta_muse_mock" in policy.allowed_providers:
+            policy = policy.model_copy(update={"fallback_providers": ["meta_muse_mock"]})
+
+        provider_req = ProviderRequest(
+            trace=TraceContext(
+                tenant_id=workspace_id,
+                workspace_id=workspace_id,
+                client_id=session_record.client_id,
+                session_id=session_id,
+                turn_id=turn_id,
+                run_id=workflow_run_id,
+            ),
+            capability=capability or MuseCapability.REASONING_STRUCTURED_OUTPUT.value,
+            system_policy=(
+                f"You are {session_record.persona_id} ({session_record.persona_version}), "
+                "a multi-tenant approval-first social growth operations assistant."
+            ),
+            user_prompt=user_prompt or f"Turn {turn_id}",
+            output_schema_id=output_schema_id,
+            prompt_version=prompt_version,
+            policy=policy,
+            is_approved_external_action=is_approved_external_action,
+            metadata={"request_sha256": request_sha256},
+        )
+        result, _attempts = self.provider_router.invoke(provider_req)
+
+        response_blob = self.blob_store.write_json_blob(
+            workspace_id=workspace_id,
+            session_id=session_id,
+            turn_id=turn_id,
+            kind="turn_output",
+            payload=result.content_json,
+            retention_class=AiRetentionClass.ARTIFACT,
+        )
+        self._record_session_blob(session_id, response_blob.key)
+
+        artifact_id = uuid4()
+        artifact_blob = self.blob_store.write_json_blob(
+            workspace_id=workspace_id,
+            session_id=session_id,
+            artifact_id=artifact_id,
+            kind="artifact",
+            payload={
+                "artifact_type": "assistant_response",
+                "schema_id": result.schema_version,
+                "data": result.content_json,
+            },
+            retention_class=AiRetentionClass.ARTIFACT,
+        )
+        self._record_session_blob(session_id, artifact_blob.key)
+        artifact_rec = AiArtifactRecord(
+            id=artifact_id,
+            workspace_id=workspace_id,
+            session_id=session_id,
+            turn_id=turn_id,
+            artifact_type="assistant_response",
+            schema_id=result.schema_version,
+            data=result.content_json,
+            blob_ref=f"{artifact_blob.bucket}/{artifact_blob.key}",
+            content_sha256=artifact_blob.sha256,
+            status=AiArtifactStatus.VALIDATED,
+        )
+        with self._lock:
+            self._session_artifacts.setdefault(session_id, []).append(artifact_rec)
+            planned_tools = list(self._workflow_staged_tools.get((workspace_id, turn_id), []))
+
+        summary_text = str(
+            result.content_json.get("content_brief")
+            or result.content_json.get("summary")
+            or f"Completed turn for: {user_prompt[:120]}"
+        )
+        response_payload: dict[str, Any] = {
+            "provider": result.provider,
+            "model": result.model,
+            "capability": capability,
+            "response_blob_ref": response_blob.model_dump(mode="json"),
+            "response_sha256": response_blob.sha256,
+            "assistant_summary": summary_text,
+            "input_units": result.input_units,
+            "output_units": result.output_units,
+            "estimated_cost_usd": str(result.estimated_cost_usd),
+            "latency_ms": result.latency_ms,
+            "provider_state_ref": result.provider_state_ref,
+            "planned_tools": planned_tools,
+            "artifact_ref": {
+                "artifactType": artifact_rec.artifact_type,
+                "schemaId": artifact_rec.schema_id,
+                "blobRef": artifact_blob.model_dump(mode="json"),
+                "contentSha256": artifact_blob.sha256,
+            },
+        }
+        with self._lock:
+            self._workflow_provider_by_idem[cache_key] = response_payload
+        return response_payload
+
+    def workflow_execute_tool(
+        self,
+        *,
+        workspace_id: UUID,
+        session_id: UUID,
+        turn_id: UUID,
+        tool_call_id: UUID,
+        tool_name: str,
+        tool_version: str,
+        requested_scope: list[AiToolScope],
+        input_blob_ref: BlobRef,
+        input_sha256: str,
+        idempotency_key: str,
+        approval_id: UUID | None = None,
+        approved_subject_sha256: str | None = None,
+    ) -> dict[str, Any]:
+        """Execute an allowlisted tool from a Vercel Workflow step with exact-hash approval."""
+        self._require_durable_enabled()
+        if not self._settings.ai_runtime_tools:
+            raise ServiceUnavailableError(
+                "Durable AI tool execution is disabled (set AI_RUNTIME_TOOLS=true)",
+                code=ErrorCode.AI_TOOL_NOT_ALLOWED,
+            )
+        session_record = self._get_session_scoped(session_id, workspace_id=workspace_id)
+        idem = idempotency_key.strip()
+        if not idem:
+            raise BadRequestError("Idempotency-Key is required for workflow tool execution")
+
+        if input_blob_ref.sha256 != input_sha256:
+            raise BadRequestError("input_blob_ref.sha256 does not match input_sha256")
+
+        with self._lock:
+            cached = self._workflow_tool_by_idem.get((workspace_id, idem))
+            existing_call = self._tool_calls_by_id.get(tool_call_id)
+        if cached is not None:
+            return cached
+        if existing_call is not None and existing_call.status == AiToolCallStatus.CANCELLED:
+            return {
+                "status": "cancelled",
+                "tool_call_id": str(tool_call_id),
+                "reason": "Tool call was cancelled by operator.",
+            }
+
+        raw_input = self.blob_store.read_and_verify_blob(
+            input_blob_ref.key,
+            workspace_id=workspace_id,
+            expected_sha256=input_blob_ref.sha256,
+            session_id=session_id,
+        )
+        parsed_input = json.loads(raw_input.decode("utf-8"))
+        args: dict[str, Any] = {}
+        if isinstance(parsed_input, dict):
+            nested_args = parsed_input.get("arguments")
+            args = dict(nested_args) if isinstance(nested_args, dict) else dict(parsed_input)
+
+        invocation = ToolInvocation(
+            tool_name=tool_name,
+            arguments=args,
+            idempotency_key=f"{tool_call_id}:{tool_name}",
+            workspace_id=workspace_id,
+            client_id=session_record.client_id,
+            session_id=session_id,
+            turn_id=turn_id,
+            actor_user_id=session_record.created_by_user_id,
+            granted_scopes=requested_scope,
+        )
+        decision = self.tool_registry.evaluate_policy(invocation)
+        if not decision.allowed:
+            return {
+                "status": "denied",
+                "tool_call_id": str(tool_call_id),
+                "reason": decision.reason,
+            }
+
+        resolved_approval: AiApprovalRecord | None = None
+        if decision.requires_approval and self._settings.ai_runtime_approvals:
+            subject_sha = decision.subject_sha256 or compute_sha256(args)
+            req_meta = decision.approval_requirement
+            approval_type = (
+                req_meta.approval_type
+                if req_meta and req_meta.approval_type is not None
+                else AiApprovalType.EXTERNAL_WRITE
+            )
+            required_perm = req_meta.required_permission if req_meta else "ai:approve"
+            ttl_sec = req_meta.ttl_seconds if req_meta else 3600
+
+            if approval_id is None:
+                existing_pending = [
+                    a
+                    for a in self.approval_service.list_approvals(
+                        workspace_id=workspace_id,
+                        session_id=session_id,
+                        status=AiApprovalStatus.PENDING,
+                    )
+                    if a.tool_call_id == tool_call_id
+                ]
+                if existing_pending:
+                    pending = existing_pending[0]
+                else:
+                    pending = self.approval_service.request_approval(
+                        workspace_id=workspace_id,
+                        session_id=session_id,
+                        turn_id=turn_id,
+                        tool_call_id=tool_call_id,
+                        approval_type=approval_type,
+                        subject_sha256=subject_sha,
+                        requested_by_user_id=session_record.created_by_user_id,
+                        required_permission=required_perm,
+                        scope={"tool_name": tool_name, "tool_version": tool_version},
+                        ttl_seconds=ttl_sec,
+                    )
+                    with self._lock:
+                        self._workflow_managed_approvals.add(pending.id)
+
+                pending_out: dict[str, Any] = {
+                    "status": "approval_required",
+                    "tool_call_id": str(tool_call_id),
+                    "approval_id": str(pending.id),
+                    "approval_type": pending.approval_type.value,
+                    "required_permission": pending.required_permission,
+                    "subject_sha256": pending.subject_sha256,
+                    "expires_at": pending.expires_at.isoformat(),
+                }
+                with self._lock:
+                    self._workflow_tool_by_idem[(workspace_id, idem)] = pending_out
+                return pending_out
+
+            resolved_approval = self.approval_service.get_approval(
+                approval_id, workspace_id=workspace_id
+            )
+            if (
+                approved_subject_sha256 is not None
+                and approved_subject_sha256 != resolved_approval.subject_sha256
+            ) or resolved_approval.subject_sha256 != subject_sha:
+                raise ConflictError(
+                    "Approved subject SHA-256 does not match the tool invocation subject",
+                    code=ErrorCode.AI_APPROVAL_SUBJECT_MISMATCH,
+                    details={
+                        "approval_id": str(approval_id),
+                        "expected_subject_sha256": subject_sha,
+                    },
+                )
+            if resolved_approval.status == AiApprovalStatus.REJECTED:
+                return {
+                    "status": "denied",
+                    "tool_call_id": str(tool_call_id),
+                    "reason": resolved_approval.review_notes or "Approval rejected by reviewer.",
+                }
+            if resolved_approval.status != AiApprovalStatus.APPROVED:
+                raise PermissionDeniedError(
+                    f"Approval '{approval_id}' is not approved "
+                    f"(status={resolved_approval.status.value})",
+                    code=ErrorCode.AI_APPROVAL_REQUIRED,
+                )
+
+        executed = self.tool_registry.execute(invocation, approval=resolved_approval)
+        result_payload = executed.result_preview or {"status": "ok"}
+        result_blob = self.blob_store.write_json_blob(
+            workspace_id=workspace_id,
+            session_id=session_id,
+            turn_id=turn_id,
+            kind="turn_output",
+            payload=result_payload,
+            retention_class=AiRetentionClass.TRANSIENT_PAYLOAD,
+        )
+        self._record_session_blob(session_id, result_blob.key)
+
+        stored_call = executed.model_copy(
+            update={
+                "id": tool_call_id,
+                "result_blob_ref": f"{result_blob.bucket}/{result_blob.key}",
+                "result_sha256": result_blob.sha256,
+            }
+        )
+        with self._lock:
+            self._tool_calls_by_id[tool_call_id] = stored_call
+
+        succeeded_out: dict[str, Any] = {
+            "status": "succeeded",
+            "tool_call_id": str(tool_call_id),
+            "result_blob_ref": result_blob.model_dump(mode="json"),
+            "result_sha256": result_blob.sha256,
+            "redacted_preview": result_payload,
+        }
+        with self._lock:
+            self._workflow_tool_by_idem[(workspace_id, idem)] = succeeded_out
+        return succeeded_out
 
     def cancel_tool_call(
         self,

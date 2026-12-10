@@ -130,3 +130,6 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: https://api.example.invalid
         run: pnpm build
+
+      - name: Typecheck and test Vercel Workflows package (@metuse/ai-workflows)
+        run: npm --prefix ../../packages/ai_workflows test

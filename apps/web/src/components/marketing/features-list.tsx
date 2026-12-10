@@ -31,7 +31,7 @@ export function FeaturesList() {
           {FEATURES.map((feature, position) => (
             <Reveal key={feature.index} delay={(position % 2) * 0.08} className="bg-card">
               <article className="flex h-full gap-4 p-6 sm:p-8">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-white">
                   <feature.icon className="h-5 w-5" />
                 </span>
                 <span>

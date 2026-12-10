@@ -54,7 +54,7 @@ export function MarketingNav() {
         <div className="hidden items-center gap-2 md:flex">
           {signedIn ? (
             <Link href="/dashboard">
-              <Button size="sm">Open workspace</Button>
+              <Button size="sm" className="bg-white text-black hover:bg-neutral-200">Open workspace</Button>
             </Link>
           ) : (
             <>
@@ -64,7 +64,7 @@ export function MarketingNav() {
                 </Button>
               </Link>
               <Link href="/register">
-                <Button size="sm">Start free</Button>
+                <Button size="sm" className="bg-white text-black hover:bg-neutral-200">Start free</Button>
               </Link>
             </>
           )}
@@ -96,7 +96,7 @@ export function MarketingNav() {
           <div className="mt-3 flex gap-2">
             {signedIn ? (
               <Link href="/dashboard" className="flex-1" onClick={() => setOpen(false)}>
-                <Button className="w-full">Open workspace</Button>
+                <Button className="w-full bg-white text-black hover:bg-neutral-200">Open workspace</Button>
               </Link>
             ) : (
               <>
@@ -106,7 +106,7 @@ export function MarketingNav() {
                   </Button>
                 </Link>
                 <Link href="/register" className="flex-1" onClick={() => setOpen(false)}>
-                  <Button className="w-full">Start free</Button>
+                  <Button className="w-full bg-white text-black hover:bg-neutral-200">Start free</Button>
                 </Link>
               </>
             )}

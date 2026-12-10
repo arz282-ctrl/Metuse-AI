@@ -214,3 +214,5 @@ export async function metuseSessionWorkflow(
     throw err;
   }
 }
+
+export const startSessionWorkflow = metuseSessionWorkflow;

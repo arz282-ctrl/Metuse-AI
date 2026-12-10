@@ -183,7 +183,7 @@ export default function MetaConnectionsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Meta Account Connections</h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-neutral-400">
             Instagram API with Unified Login · Server-side encrypted secret references · Zero raw tokens in browser or Postgres.
           </p>
         </div>

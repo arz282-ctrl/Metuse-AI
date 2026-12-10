@@ -32,7 +32,7 @@ export function Problem() {
             <div className="grid gap-2 py-7 sm:grid-cols-[4rem_1fr_1.2fr] sm:items-baseline sm:gap-6">
               <span className="text-sm font-bold text-primary">{pain.index}</span>
               <h3 className="text-lg font-bold tracking-tight sm:text-xl">{pain.title}</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+              <p className="text-sm leading-relaxed text-neutral-400 sm:text-base">
                 {pain.body}
               </p>
             </div>

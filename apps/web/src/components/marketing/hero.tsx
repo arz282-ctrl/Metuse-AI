@@ -18,16 +18,16 @@ const PIPELINE_STEPS = [
 ] as const;
 
 const DOT: Record<(typeof PIPELINE_STEPS)[number]["state"], string> = {
-  done: "bg-accent",
-  active: "bg-primary",
-  queued: "bg-muted-foreground/40",
+  done: "bg-neutral-900",
+  active: "bg-neutral-500",
+  queued: "bg-neutral-300",
 };
 
 export function Hero() {
   return (
     <section className="overflow-hidden">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:pb-24 lg:pt-20">
-        <div>
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:pb-24 lg:pt-20">
+        <div className="lg:order-2">
           <TextReveal
             text="The AI workspace for agency content"
             className="block text-4xl font-bold leading-[1.08] tracking-tight text-balance sm:text-5xl lg:text-6xl"
@@ -42,7 +42,7 @@ export function Hero() {
             <ul className="mt-6 space-y-2.5">
               {BULLETS.map((bullet) => (
                 <li key={bullet} className="flex items-start gap-2.5 text-sm font-medium">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={3} />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-neutral-200" strokeWidth={3} />
                   {bullet}
                 </li>
               ))}
@@ -51,7 +51,7 @@ export function Hero() {
           <Reveal delay={0.35}>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
               <Link href="/register">
-                <Button size="lg" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full bg-white text-black hover:bg-neutral-200 sm:w-auto">
                   Start free
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -66,7 +66,7 @@ export function Hero() {
           </Reveal>
         </div>
 
-        <Reveal delay={0.25} y={32} className="relative mx-auto w-full max-w-md lg:max-w-none">
+        <Reveal delay={0.25} y={32} className="relative mx-auto w-full max-w-md lg:order-1 lg:max-w-none">
           <div aria-hidden className="relative">
             <div className="rounded-xl border border-border bg-card p-5 shadow-[0_24px_60px_-24px_rgba(30,27,75,0.25)]">
               <div className="flex items-center justify-between">
@@ -90,8 +90,8 @@ export function Hero() {
                   </li>
                 ))}
               </ol>
-              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full w-3/5 rounded-full bg-primary" />
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-neutral-200">
+                <div className="h-full w-3/5 rounded-full bg-neutral-900" />
               </div>
             </div>
 
@@ -101,7 +101,7 @@ export function Hero() {
               className="absolute -left-3 top-16 sm:-left-8"
             >
               <div className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 shadow-lg">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white">
                   <BellRing className="h-4 w-4" />
                 </span>
                 <span>
