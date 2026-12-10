@@ -288,9 +288,10 @@ def test_alembic_migration_graph_has_single_linear_head() -> None:
     script = ScriptDirectory.from_config(cfg)
 
     heads = script.get_heads()
-    assert heads == ["0014_ai_runtime_rls"]
+    assert heads == ["0015_ai_turn_session_fk"]
     revisions = [rev.revision for rev in script.walk_revisions()]
     assert revisions == [
+        "0015_ai_turn_session_fk",
         "0014_ai_runtime_rls",
         "0013_durable_ai_runtime",
         "0012_sprint_a_global_meta_webhook_routing",
