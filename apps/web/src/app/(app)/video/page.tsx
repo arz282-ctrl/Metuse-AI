@@ -266,7 +266,7 @@ export default function VideoStudioPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Film className="h-4 w-4 text-indigo-400" />
+              <Film className="h-4 w-4 text-[#F5F5F5]" />
               New Video Generation Job
             </CardTitle>
             <CardDescription>
@@ -329,7 +329,7 @@ export default function VideoStudioPage() {
                       </option>
                     ))}
                   </select>
-                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-neutral-900 hover:text-foreground">
+                  <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#343636] px-3 py-2 text-xs text-[#9A9D9D] transition-colors hover:border-[#9A9D9D] hover:text-[#F5F5F5]">
                     {uploadingRef ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
@@ -501,16 +501,16 @@ export default function VideoStudioPage() {
                         <span>Progress</span>
                         <span>{job.progress_pct}%</span>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#242525]">
                         <div
-                          className="h-full bg-neutral-900 transition-all"
+                          className="h-full bg-[#F5F5F5] transition-[width] duration-200"
                           style={{ width: `${Math.min(100, Math.max(0, job.progress_pct))}%` }}
                         />
                       </div>
                     </div>
 
                     {job.output_asset_ids.length > 0 && (
-                      <p className="text-xs text-emerald-400">
+                      <p className="font-mono text-xs text-[#D4D6D6]">
                         Owned output asset(s): {job.output_asset_ids.join(", ")}
                       </p>
                     )}

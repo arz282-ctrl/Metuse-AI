@@ -19,10 +19,10 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin text-primary" />
-          <span>Verifying session with Metuse API...</span>
+      <div className="flex min-h-screen items-center justify-center bg-[#0B0C0C]">
+        <div className="flex items-center gap-2.5 text-xs text-[#9A9D9D]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#F5F5F5]" />
+          <span>Verifying workspace session…</span>
         </div>
       </div>
     );
@@ -30,13 +30,13 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   if (error && !user) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background p-4">
-        <div className="w-full max-w-md space-y-4">
+      <div className="flex min-h-screen items-center justify-center bg-[#0B0C0C] p-4">
+        <div className="w-full max-w-sm space-y-4">
           <Alert variant="destructive">{error}</Alert>
           <div className="flex gap-2">
-            <Button onClick={() => void refreshSession()} className="bg-white text-black hover:bg-neutral-200">Retry connection</Button>
+            <Button onClick={() => void refreshSession()}>Retry connection</Button>
             <Button variant="outline" onClick={() => router.replace("/login")}>
-              Go to Sign In
+              Sign in
             </Button>
           </div>
         </div>

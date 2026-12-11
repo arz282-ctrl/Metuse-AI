@@ -3,19 +3,19 @@ import { SectionHeading } from "@/components/marketing/section-heading";
 
 const STEPS = [
   {
-    index: "1",
+    index: "01",
     title: "Connect",
-    body: "Link Meta and Google in a guided OAuth flow. Tokens stay encrypted and isolated per workspace.",
+    body: "Link Meta Business assets and Google sign-in via guided OAuth. Tokens remain encrypted in a persistent vault per workspace.",
   },
   {
-    index: "2",
-    title: "Create",
-    body: "Agents research, draft, and edit. You review versions and approve — never raw files.",
+    index: "02",
+    title: "Orchestrate",
+    body: "Durable AI sessions research, write, generate video scenes, and assemble Ucuts cloud edits with checkpoint recovery.",
   },
   {
-    index: "3",
-    title: "Publish & measure",
-    body: "Approve once. Metuse posts on schedule, then reports views, spend, and what to do next.",
+    index: "03",
+    title: "Approve & Ship",
+    body: "Review exact version-bound diffs. Once approved, Metuse publishes Reels, manages Ads budgets, and syncs live performance.",
   },
 ];
 
@@ -27,25 +27,21 @@ export function HowItWorks() {
       className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:py-24"
     >
       <SectionHeading
-        label="How it works"
-        title={<span id="how-heading">Live in an afternoon</span>}
-        description="Three steps from signup to your first approved, scheduled, measured post."
+        label="Workflow"
+        title={<span id="how-heading">Connect. Automate. Grow.</span>}
+        description="Three deterministic steps from workspace creation to approved, measured execution."
       />
-      <ol className="relative mt-10 grid gap-8 md:grid-cols-3 md:gap-6">
-        <span
-          aria-hidden
-          className="absolute left-0 right-0 top-6 hidden border-t-2 border-dashed border-border md:block"
-        />
+      <ol className="mt-10 grid gap-4 md:grid-cols-3">
         {STEPS.map((step, position) => (
-          <Reveal key={step.index} delay={position * 0.12}>
-            <li className="relative">
-              <span className="relative z-10 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-lg font-bold text-primary-foreground">
+          <Reveal key={step.index} delay={position * 0.08} className="h-full">
+            <li className="flex h-full flex-col rounded-xl border border-[#2E3030] bg-[#1A1B1B] p-6">
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#343636] bg-[#242525] font-mono text-xs font-medium text-[#F5F5F5]">
                 {step.index}
               </span>
-              <h3 className="mt-4 text-lg font-bold tracking-tight">{step.title}</h3>
-              <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-muted-foreground">
-                {step.body}
-              </p>
+              <h3 className="mt-5 text-base font-semibold tracking-[-0.02em] text-[#F5F5F5]">
+                {step.title}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#9A9D9D]">{step.body}</p>
             </li>
           </Reveal>
         ))}

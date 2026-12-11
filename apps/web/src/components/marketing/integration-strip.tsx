@@ -1,19 +1,26 @@
 import { Reveal } from "@/components/motion/Reveal";
 
-const INTEGRATIONS = ["Instagram", "Facebook", "Google", "Ucuts", "FFmpeg"];
+const INTEGRATIONS = [
+  "Meta Graph API",
+  "Instagram Reels",
+  "Meta Marketing API",
+  "Google OAuth",
+  "Vercel Workflows",
+  "Ucuts + FFmpeg",
+];
 
 export function IntegrationStrip() {
   return (
-    <section aria-label="Integrations" className="border-y border-border bg-card">
-      <Reveal className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-8 sm:flex-row sm:justify-between sm:px-6">
-        <p className="text-sm font-semibold text-muted-foreground">
-          Plugs into the platforms you already run on
+    <section aria-label="Integrations" className="border-b border-[#2E3030] bg-[#121313]">
+      <Reveal className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-6 sm:flex-row sm:justify-between sm:px-6">
+        <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#9A9D9D]">
+          Connected stack
         </p>
-        <ul className="flex flex-wrap items-center justify-center gap-2.5">
+        <ul className="flex flex-wrap items-center justify-center gap-2">
           {INTEGRATIONS.map((name) => (
             <li
               key={name}
-              className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-bold"
+              className="rounded-full border border-[#2E3030] bg-[#1A1B1B] px-3.5 py-1.5 text-xs font-medium text-[#D4D6D6]"
             >
               {name}
             </li>

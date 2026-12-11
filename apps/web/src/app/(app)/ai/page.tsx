@@ -138,25 +138,25 @@ function statusPillClass(status: string): string {
     case "approved":
     case "validated":
     case "completed":
-      return "border-emerald-500/35 bg-emerald-500/12 text-emerald-800";
+      return "border-[#464949] bg-[#242525] text-[#F5F5F5]";
     case "waiting_approval":
     case "pending":
     case "needs_review":
     case "interrupted":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-900";
+      return "border-[#F5F5F5]/40 bg-[#F5F5F5]/10 text-[#F5F5F5]";
     case "running":
     case "queued":
     case "requested":
     case "draft":
-      return "border-indigo-500/35 bg-indigo-500/12 text-indigo-800";
+      return "border-[#343636] bg-[#1F2121] text-[#D4D6D6]";
     case "failed":
     case "rejected":
     case "denied":
     case "expired":
     case "cancelled":
-      return "border-red-500/35 bg-red-500/12 text-red-800";
+      return "border-[#E5484D]/40 bg-[#E5484D]/15 text-[#FF8B8E]";
     default:
-      return "border-border bg-muted/60 text-muted-foreground";
+      return "border-[#2E3030] bg-[#1A1B1B] text-[#9A9D9D]";
   }
 }
 
@@ -170,43 +170,43 @@ function connectionMeta(state: StreamConnectionState): {
     case "live":
       return {
         label: "Live",
-        pillClass: "border-emerald-500/35 bg-emerald-500/12 text-emerald-800",
-        dotClass: "bg-emerald-500",
+        pillClass: "border-[#464949] bg-[#242525] text-[#F5F5F5]",
+        dotClass: "bg-[#F5F5F5]",
         pulse: true,
       };
     case "synced":
       return {
         label: "Synced",
-        pillClass: "border-indigo-500/35 bg-indigo-500/12 text-indigo-800",
-        dotClass: "bg-indigo-500",
+        pillClass: "border-[#343636] bg-[#1A1B1B] text-[#D4D6D6]",
+        dotClass: "bg-[#9A9D9D]",
         pulse: false,
       };
     case "reconnecting":
       return {
         label: "Reconnecting",
-        pillClass: "border-amber-500/40 bg-amber-500/15 text-amber-900",
-        dotClass: "bg-amber-500",
+        pillClass: "border-[#464949] bg-[#242525] text-[#F5F5F5]",
+        dotClass: "bg-[#9A9D9D]",
         pulse: true,
       };
     case "gap_reloading":
       return {
         label: "Gap Reloading",
-        pillClass: "border-amber-500/40 bg-amber-500/15 text-amber-900",
-        dotClass: "bg-amber-500",
+        pillClass: "border-[#464949] bg-[#242525] text-[#F5F5F5]",
+        dotClass: "bg-[#9A9D9D]",
         pulse: true,
       };
     case "connecting":
       return {
         label: "Connecting",
-        pillClass: "border-indigo-500/30 bg-indigo-500/10 text-indigo-800",
-        dotClass: "bg-indigo-400",
+        pillClass: "border-[#2E3030] bg-[#1A1B1B] text-[#9A9D9D]",
+        dotClass: "bg-[#9A9D9D]",
         pulse: true,
       };
     default:
       return {
         label: "Idle",
-        pillClass: "border-border bg-muted/60 text-muted-foreground",
-        dotClass: "bg-muted-foreground",
+        pillClass: "border-[#2E3030] bg-[#141515] text-[#9A9D9D]",
+        dotClass: "bg-[#464949]",
         pulse: false,
       };
   }
@@ -273,7 +273,7 @@ function ToolCallCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-500/12 text-indigo-700">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2E3030] bg-[#242525] text-[#F5F5F5]">
             <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
           </div>
           <div>
@@ -300,7 +300,7 @@ function ToolCallCard({
               size="sm"
               disabled={cancelling}
               onClick={() => onCancel(toolCall.id)}
-              className="h-7 px-2 text-xs text-red-700 hover:bg-red-500/10 hover:text-red-800"
+              className="h-7 px-2 text-xs text-[#FF8B8E] hover:bg-[#E5484D]/15 hover:text-white"
             >
               {cancelling ? (
                 <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" />
@@ -362,10 +362,10 @@ function ApprovalCard({
   return (
     <div
       className={cn(
-        "rounded-lg border p-4 text-sm transition-colors motion-reduce:transition-none",
+        "rounded-xl border p-4 text-sm transition-colors motion-reduce:transition-none",
         isPending
-          ? "border-amber-500/45 bg-amber-500/8 shadow-xs"
-          : "border-border bg-card"
+          ? "border-[#F5F5F5]/35 bg-[#202222]"
+          : "border-[#2E3030] bg-[#1A1B1B]"
       )}
       role="region"
       aria-label={`Approval gate for ${approval.approval_type}`}
@@ -374,10 +374,10 @@ function ApprovalCard({
         <div className="flex items-center gap-2">
           <div
             className={cn(
-              "flex h-7 w-7 items-center justify-center rounded-md",
+              "flex h-7 w-7 items-center justify-center rounded-md border",
               isPending
-                ? "bg-amber-500/20 text-amber-900"
-                : "bg-muted text-muted-foreground"
+                ? "border-[#464949] bg-[#242525] text-[#F5F5F5]"
+                : "border-[#2E3030] bg-[#141515] text-[#9A9D9D]"
             )}
           >
             <ShieldAlert className="h-4 w-4" aria-hidden="true" />
@@ -398,8 +398,8 @@ function ApprovalCard({
               className={cn(
                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px]",
                 countdown.urgent
-                  ? "border-red-500/40 bg-red-500/12 text-red-800"
-                  : "border-amber-500/40 bg-card text-amber-900"
+                  ? "border-[#E5484D]/40 bg-[#E5484D]/15 text-[#FF8B8E]"
+                  : "border-[#343636] bg-[#1A1B1B] text-[#D4D6D6]"
               )}
             >
               <Clock className="h-3 w-3" aria-hidden="true" />
@@ -448,7 +448,6 @@ function ApprovalCard({
               size="sm"
               disabled={busy || countdown.expired}
               onClick={() => onResolve(approval, "approved", notes)}
-              className="bg-emerald-600 text-white hover:bg-emerald-700"
             >
               {busy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
@@ -489,7 +488,7 @@ function ArtifactCard({ artifact }: { artifact: AiArtifactRecord }) {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-500/12 text-emerald-700">
+          <div className="flex h-7 w-7 items-center justify-center rounded-md border border-[#2E3030] bg-[#242525] text-[#F5F5F5]">
             <FileJson className="h-3.5 w-3.5" aria-hidden="true" />
           </div>
           <div>
@@ -1173,11 +1172,10 @@ function AiRuntimeConsole() {
           <Button
             type="button"
             size="sm"
-            className="bg-white text-black hover:bg-neutral-200"
             onClick={() => setShowNewSessionForm((prev) => !prev)}
           >
             <Plus className="h-3.5 w-3.5" />
-            New Durable Session
+            New Session
           </Button>
         </div>
       </header>
@@ -1186,10 +1184,10 @@ function AiRuntimeConsole() {
 
       {/* Collapsible New Durable Session Panel */}
       {showNewSessionForm && (
-        <Card className="border-primary/30">
+        <Card className="border-[#343636]">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-neutral-900" />
+              <Sparkles className="h-4 w-4 text-[#F5F5F5]" />
               Start New Durable Session
             </CardTitle>
             <CardDescription>
@@ -1317,14 +1315,14 @@ function AiRuntimeConsole() {
                           aria-current={isSelected ? "true" : undefined}
                           onClick={() => selectSession(session.id)}
                           className={cn(
-                            "w-full rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                            "w-full cursor-pointer rounded-lg border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                             isSelected
-                              ? "border-neutral-900 bg-neutral-100 shadow-2xs"
-                              : "border-border bg-card hover:bg-muted/40"
+                              ? "border-[#464949] bg-[#242525]"
+                              : "border-[#2E3030] bg-[#141515] hover:border-[#343636] hover:bg-[#1E2020]"
                           )}
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <p className="truncate text-xs font-semibold text-neutral-900">
+                            <p className="truncate text-xs font-semibold text-[#F5F5F5]">
                               {session.title || `Session ${session.id.slice(0, 8)}`}
                             </p>
                             <span
@@ -1462,11 +1460,11 @@ function AiRuntimeConsole() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-indigo-500/25 bg-indigo-500/6 px-3.5 py-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#2E3030] bg-[#1A1B1B] px-3.5 py-2.5 text-xs"
                 >
                   <div className="flex items-center gap-2 text-foreground">
-                    <Activity className="h-3.5 w-3.5 shrink-0 text-indigo-600" aria-hidden="true" />
-                    <span className="font-mono font-semibold text-indigo-800">
+                    <Activity className="h-3.5 w-3.5 shrink-0 text-[#F5F5F5]" aria-hidden="true" />
+                    <span className="font-mono font-semibold text-[#F5F5F5]">
                       {latestOperationalEvent.event_type}
                     </span>
                     <span className="text-muted-foreground">
@@ -1487,8 +1485,8 @@ function AiRuntimeConsole() {
               {/* Highlighted Pending Approvals Queue */}
               {pendingApprovals.length > 0 && (
                 <section aria-label="Pending human approvals" className="space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-900">
-                    <ShieldAlert className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F5F5F5]">
+                    <ShieldAlert className="h-4 w-4 text-[#F5F5F5]" aria-hidden="true" />
                     Pending Human Approval ({pendingApprovals.length})
                   </div>
                   {pendingApprovals.map((approval) => (
@@ -1561,7 +1559,7 @@ function AiRuntimeConsole() {
                             {/* Turn Header + User Prompt */}
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
                               <div className="flex items-center gap-2 text-xs">
-                                <span className="rounded bg-neutral-900/10 px-2 py-0.5 font-mono font-semibold text-neutral-900">
+                                <span className="rounded border border-[#343636] bg-[#242525] px-2 py-0.5 font-mono font-semibold text-[#F5F5F5]">
                                   Turn #{turn.turn_number}
                                 </span>
                                 {turn.provider && (
@@ -1593,11 +1591,11 @@ function AiRuntimeConsole() {
                             </div>
 
                             {/* User Prompt */}
-                            <div className="rounded-lg border border-neutral-900/20 bg-neutral-900/5 px-3.5 py-2.5">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-900">
+                            <div className="rounded-lg border border-[#2E3030] bg-[#141515] px-3.5 py-2.5">
+                              <p className="text-[11px] font-medium uppercase tracking-wider text-[#9A9D9D]">
                                 User Request
                               </p>
-                              <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+                              <p className="mt-1 whitespace-pre-wrap text-sm text-[#F5F5F5]">
                                 {extractUserPrompt(turn)}
                               </p>
                             </div>
@@ -1683,7 +1681,7 @@ function AiRuntimeConsole() {
                               className="flex items-center justify-between gap-2 rounded px-1.5 py-0.5 hover:bg-card"
                             >
                               <span className="truncate text-foreground">
-                                <span className="text-neutral-900">#{evt.sequence}</span>{" "}
+                                <span className="text-[#9A9D9D]">#{evt.sequence}</span>{" "}
                                 {evt.event_type}{" "}
                                 <span className="text-muted-foreground">({evt.source})</span>
                               </span>
@@ -1807,7 +1805,7 @@ function AiRuntimeConsole() {
           <Card>
             <CardHeader className="p-4 pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Cpu className="h-4 w-4 text-neutral-900" aria-hidden="true" />
+                <Cpu className="h-4 w-4 text-[#F5F5F5]" aria-hidden="true" />
                 Context & Headroom
               </CardTitle>
               <CardDescription className="text-xs">
@@ -1838,12 +1836,12 @@ function AiRuntimeConsole() {
                     >
                       <div
                         className={cn(
-                          "h-full rounded-full transition-all duration-300 motion-reduce:transition-none",
+                          "h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none",
                           utilizationPct >= 85
-                            ? "bg-red-500"
+                            ? "bg-[#E5484D]"
                             : utilizationPct >= 70
-                              ? "bg-amber-500"
-                              : "bg-neutral-500"
+                              ? "bg-[#D4D6D6]"
+                              : "bg-[#F5F5F5]"
                         )}
                         style={{ width: `${utilizationPct}%` }}
                       />
@@ -1859,13 +1857,13 @@ function AiRuntimeConsole() {
                   {(context.compaction_recommended || utilizationPct >= 75) && (
                     <div
                       role="alert"
-                      className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/12 p-3 text-xs text-amber-950"
+                      className="space-y-2 rounded-xl border border-[#343636] bg-[#242525] p-3 text-xs text-[#F5F5F5]"
                     >
                       <div className="flex items-center gap-1.5 font-semibold">
-                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#F5F5F5]" />
                         Compaction Recommended
                       </div>
-                      <p className="text-[11px] leading-relaxed">
+                      <p className="text-[11px] leading-relaxed text-[#9A9D9D]">
                         Context headroom is nearing threshold. Compact into a durable summary
                         checkpoint without losing artifacts.
                       </p>
@@ -1875,7 +1873,7 @@ function AiRuntimeConsole() {
                         variant="outline"
                         disabled={actionBusy !== null}
                         onClick={() => void handleCompact()}
-                        className="w-full border-amber-500/40 bg-card text-amber-950 hover:bg-amber-500/15"
+                        className="w-full"
                       >
                         {actionBusy === "compact" ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />
@@ -1948,7 +1946,7 @@ function AiRuntimeConsole() {
           <Card>
             <CardHeader className="p-4 pb-3">
               <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <GitCommitHorizontal className="h-4 w-4 text-neutral-900" aria-hidden="true" />
+                <GitCommitHorizontal className="h-4 w-4 text-[#F5F5F5]" aria-hidden="true" />
                 Checkpoints & Replay
               </CardTitle>
               <CardDescription className="text-xs">
@@ -1957,17 +1955,17 @@ function AiRuntimeConsole() {
             </CardHeader>
             <CardContent className="space-y-3 p-4 pt-0">
               {detail?.latest_checkpoint ? (
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/8 p-3 text-xs">
+                <div className="rounded-lg border border-[#343636] bg-[#242525]/70 p-3 text-xs">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-900">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#F5F5F5]">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#F5F5F5]" />
                       Latest Checkpoint
                     </span>
                     <Badge variant="outline" className="font-mono text-[10px]">
                       seq #{detail.latest_checkpoint.sequence}
                     </Badge>
                   </div>
-                  <p className="mt-1 font-mono text-[11px] text-emerald-900/90">
+                  <p className="mt-1 font-mono text-[11px] text-[#D4D6D6]">
                     {detail.latest_checkpoint.checkpoint_type} · v
                     {detail.latest_checkpoint.schema_version}
                   </p>

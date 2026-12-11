@@ -121,8 +121,10 @@ export default function AiJobsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">AI Specialist Workers</h1>
-          <p className="text-sm text-neutral-400">
+          <h1 className="text-2xl font-semibold tracking-[-0.04em] text-[#F5F5F5]">
+            AI Specialist Workers
+          </h1>
+          <p className="mt-0.5 text-sm text-[#9A9D9D]">
             Run schema-validated Research, Writing/SEO/AEO, and Media-Plan jobs routed through
             Metuse Skill Runtime and Meta Muse.
           </p>
@@ -140,7 +142,7 @@ export default function AiJobsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Sparkles className="h-4 w-4 text-indigo-400" />
+              <Sparkles className="h-4 w-4 text-[#F5F5F5]" />
               Dispatch Specialist Job
             </CardTitle>
             <CardDescription>
@@ -163,7 +165,7 @@ export default function AiJobsPage() {
                     id="clientSelect"
                     value={selectedClientId}
                     onChange={(e) => setSelectedClientId(e.target.value)}
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                    className="h-9 w-full rounded-lg border border-[#2E3030] bg-[#121313] px-3 text-sm text-[#F5F5F5]"
                   >
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -179,7 +181,7 @@ export default function AiJobsPage() {
                     id="taskSelect"
                     value={taskType}
                     onChange={(e) => setTaskType(e.target.value as WorkerTaskType)}
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground"
+                    className="h-9 w-full rounded-lg border border-[#2E3030] bg-[#121313] px-3 text-sm text-[#F5F5F5]"
                   >
                     {TASK_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -235,7 +237,7 @@ export default function AiJobsPage() {
                   key={job.id}
                   type="button"
                   onClick={() => setSelectedJob(job)}
-                  className="flex w-full items-center justify-between rounded-md border border-border p-3 text-left transition-colors hover:bg-accent/50"
+                  className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-[#2E3030] bg-[#141515] p-3 text-left transition-colors hover:border-[#343636] hover:bg-[#202222]"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">

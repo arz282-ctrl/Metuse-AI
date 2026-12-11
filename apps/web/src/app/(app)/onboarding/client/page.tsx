@@ -6,7 +6,14 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { apiClient, ApiClientError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/badge";
@@ -21,17 +28,18 @@ export default function ClientOnboardingPage() {
 
   if (!activeWorkspace) {
     return (
-      <div className="mx-auto max-w-xl py-4">
+      <div className="mx-auto max-w-lg py-6">
         <Card>
           <CardHeader>
             <CardTitle>Create a workspace first</CardTitle>
             <CardDescription>
-              Clients belong to a tenant-isolated workspace. Create your workspace before onboarding clients.
+              Clients belong to a tenant-isolated workspace. Create your workspace before onboarding
+              clients.
             </CardDescription>
           </CardHeader>
           <CardFooter>
             <Link href="/onboarding/workspace">
-              <Button>Go to Workspace Onboarding</Button>
+              <Button>Create workspace</Button>
             </Link>
           </CardFooter>
         </Card>
@@ -57,12 +65,13 @@ export default function ClientOnboardingPage() {
   }
 
   return (
-    <div className="mx-auto max-w-xl py-4">
+    <div className="mx-auto max-w-lg py-6">
       <Card>
         <CardHeader>
-          <CardTitle>Onboard a Client</CardTitle>
+          <CardTitle className="text-lg">Onboard a client</CardTitle>
           <CardDescription>
-            Add a new client account inside <span className="text-foreground">{activeWorkspace.workspace_name}</span>.
+            Add a tenant-scoped client account inside{" "}
+            <span className="font-medium text-[#F5F5F5]">{activeWorkspace.workspace_name}</span>.
           </CardDescription>
         </CardHeader>
 
@@ -71,7 +80,7 @@ export default function ClientOnboardingPage() {
             {error && <Alert variant="destructive">{error}</Alert>}
 
             <div className="space-y-1.5">
-              <Label htmlFor="clientName">Client Brand Name</Label>
+              <Label htmlFor="clientName">Client brand name</Label>
               <Input
                 id="clientName"
                 required
@@ -93,7 +102,7 @@ export default function ClientOnboardingPage() {
           </CardContent>
 
           <CardFooter className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => router.back()}>
+            <Button type="button" variant="ghost" onClick={() => router.back()}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
