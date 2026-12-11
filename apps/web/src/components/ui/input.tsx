@@ -9,7 +9,7 @@ export const Input = React.forwardRef<
     ref={ref}
     type={type}
     className={cn(
-      "flex h-9 w-full rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+      "flex h-9 w-full rounded-lg border border-[#2E3030] bg-[#121313] px-3 py-1.5 text-sm text-[#F5F5F5] transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[#6C7070] hover:border-[#343636] focus-visible:border-[#9A9D9D] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#9A9D9D]/50 disabled:cursor-not-allowed disabled:opacity-50",
       className
     )}
     {...props}
@@ -21,7 +21,7 @@ export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLab
   return (
     <label
       className={cn(
-        "text-xs font-medium uppercase tracking-wider text-muted-foreground",
+        "block text-xs font-medium tracking-tight text-[#9A9D9D]",
         className
       )}
       {...props}

@@ -3,14 +3,22 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { apiClient, ApiClientError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { SocialLoginButtons } from "@/components/auth/social-login-buttons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/badge";
+import { MetuseLogo } from "@/components/ui/metuse-logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,16 +46,24 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-900 text-white">
-            <Sparkles className="h-4 w-4" />
-          </div>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#0B0C0C] px-4 py-12">
+      <div className="mb-6 flex w-full max-w-sm items-center justify-between">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9A9D9D] transition-colors hover:text-[#F5F5F5]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Home
+        </Link>
+      </div>
+
+      <Card className="w-full max-w-sm">
+        <CardHeader className="space-y-4">
+          <MetuseLogo />
           <div>
-            <CardTitle>Welcome back</CardTitle>
+            <CardTitle className="text-xl tracking-[-0.03em]">Welcome back</CardTitle>
             <CardDescription className="mt-1">
-              Sign in to your workspace to keep shipping client content.
+              Sign in to your workspace to manage durable AI runs.
             </CardDescription>
           </div>
         </CardHeader>
@@ -57,13 +73,13 @@ export default function LoginPage() {
             {error && <Alert variant="destructive">{error}</Alert>}
 
             <div className="space-y-1.5">
-              <Label htmlFor="email">Work Email</Label>
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 required
                 autoComplete="email"
-                placeholder="founder@agency.com"
+                placeholder="you@metuse.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -94,17 +110,23 @@ export default function LoginPage() {
                 "Sign in"
               )}
             </Button>
-            <div className="flex w-full items-center gap-3 text-[11px] text-muted-foreground">
-              <span className="h-px flex-1 bg-border" />
+
+            <div className="flex w-full items-center gap-3 text-[11px] text-[#6C7070]">
+              <span className="h-px flex-1 bg-[#2E3030]" />
               or
-              <span className="h-px flex-1 bg-border" />
+              <span className="h-px flex-1 bg-[#2E3030]" />
             </div>
+
             <div className="w-full">
               <SocialLoginButtons mode="signin" />
             </div>
-            <p className="text-center text-xs text-muted-foreground">
-              New to Metuse AI?{" "}
-              <Link href="/register" className="font-medium text-neutral-900 hover:underline">
+
+            <p className="pt-1 text-center text-xs text-[#9A9D9D]">
+              New to Metuse?{" "}
+              <Link
+                href="/register"
+                className="font-medium text-[#F5F5F5] underline-offset-4 hover:underline"
+              >
                 Create an account
               </Link>
             </p>

@@ -318,13 +318,13 @@ export default function AdsConsolePage() {
       {notice && <Alert variant="default">{notice}</Alert>}
 
       {/* Safety Banner */}
-      <Card className="border-indigo-500/30 bg-indigo-950/20">
-        <CardContent className="flex items-start gap-3 py-4 text-xs text-muted-foreground">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-indigo-400" />
+      <Card className="border-[#343636] bg-[#141515]">
+        <CardContent className="flex items-start gap-3 py-4 text-xs text-[#9A9D9D]">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#F5F5F5]" />
           <p>
-            <strong className="text-foreground">Ads Spend Safety Gate:</strong> Ad discovery uses
-            read-only <code className="text-foreground">ads_read</code>. Campaign execution and
-            budget mutations require <code className="text-foreground">ads_management</code>, a
+            <strong className="text-[#F5F5F5]">Ads Spend Safety Gate:</strong> Ad discovery uses
+            read-only <code className="text-[#F5F5F5]">ads_read</code>. Campaign execution and
+            budget mutations require <code className="text-[#F5F5F5]">ads_management</code>, a
             version-bound human approval, explicit confirmation, remote-state verification on
             timeouts, and immutable before/after audit logging.
           </p>
@@ -335,10 +335,13 @@ export default function AdsConsolePage() {
       <div className="grid gap-3 sm:grid-cols-3">
         {accounts.length === 0 ? (
           <Card className="sm:col-span-3">
-            <CardContent className="py-5 text-sm text-muted-foreground">
+            <CardContent className="py-5 text-sm text-[#9A9D9D]">
               No synced ad accounts yet. Connect a Meta Business Portfolio with{" "}
               <code>ads_read</code> on the{" "}
-              <Link href="/connections" className="text-indigo-400 underline">
+              <Link
+                href="/connections"
+                className="font-medium text-[#F5F5F5] underline-offset-4 hover:underline"
+              >
                 Connections
               </Link>{" "}
               page, then click <strong>Sync Ad Accounts</strong>.

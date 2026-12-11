@@ -6,7 +6,14 @@ import { Building2, Loader2, User } from "lucide-react";
 import { apiClient, ApiClientError } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import type { WorkspaceType } from "@/lib/types";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/badge";
@@ -33,21 +40,20 @@ export default function WorkspaceOnboardingPage() {
       await refreshSession();
       router.replace("/dashboard");
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Failed to create workspace."
-      );
+      setError(err instanceof ApiClientError ? err.message : "Failed to create workspace.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-xl py-4">
+    <div className="mx-auto max-w-lg py-6">
       <Card>
         <CardHeader>
-          <CardTitle>Create a Workspace</CardTitle>
+          <CardTitle className="text-lg">Create a workspace</CardTitle>
           <CardDescription>
-            Choose Agency mode (multi-client, up to 5 members) or Creator mode (solo personal brand).
+            Every workspace enforces strict PostgreSQL row-level isolation across sessions, blobs,
+            and Meta connections.
           </CardDescription>
         </CardHeader>
 
@@ -60,16 +66,16 @@ export default function WorkspaceOnboardingPage() {
                 type="button"
                 onClick={() => setWorkspaceType("agency")}
                 className={cn(
-                  "rounded-lg border p-4 text-left transition-colors",
+                  "cursor-pointer rounded-xl border p-4 text-left transition-colors duration-150",
                   workspaceType === "agency"
-                    ? "border-primary bg-primary/10"
-                    : "border-border hover:bg-accent/50"
+                    ? "border-[#F5F5F5] bg-[#242525]"
+                    : "border-[#2E3030] bg-[#141515] hover:border-[#343636]"
                 )}
               >
-                <Building2 className="h-5 w-5 text-indigo-400" />
-                <p className="mt-2 text-sm font-semibold">Agency Workspace</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Manage multiple clients, team roles, and client reviewers (up to 5 members).
+                <Building2 className="h-4 w-4 text-[#F5F5F5]" />
+                <p className="mt-2.5 text-sm font-semibold text-[#F5F5F5]">Agency</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#9A9D9D]">
+                  Multi-client workspace with team roles and client reviewers.
                 </p>
               </button>
 
@@ -77,26 +83,28 @@ export default function WorkspaceOnboardingPage() {
                 type="button"
                 onClick={() => setWorkspaceType("creator")}
                 className={cn(
-                  "rounded-lg border p-4 text-left transition-colors",
+                  "cursor-pointer rounded-xl border p-4 text-left transition-colors duration-150",
                   workspaceType === "creator"
-                    ? "border-primary bg-primary/10"
-                    : "border-border hover:bg-accent/50"
+                    ? "border-[#F5F5F5] bg-[#242525]"
+                    : "border-[#2E3030] bg-[#141515] hover:border-[#343636]"
                 )}
               >
-                <User className="h-5 w-5 text-indigo-400" />
-                <p className="mt-2 text-sm font-semibold">Creator Workspace</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Solo personal brand with auto-provisioned primary brand profile.
+                <User className="h-4 w-4 text-[#F5F5F5]" />
+                <p className="mt-2.5 text-sm font-semibold text-[#F5F5F5]">Creator</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#9A9D9D]">
+                  Solo personal brand with an auto-provisioned brand profile.
                 </p>
               </button>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="workspaceName">Workspace Name</Label>
+              <Label htmlFor="workspaceName">Workspace name</Label>
               <Input
                 id="workspaceName"
                 required
-                placeholder={workspaceType === "agency" ? "Northstar Growth Studio" : "Alex Creates"}
+                placeholder={
+                  workspaceType === "agency" ? "Northstar Growth Studio" : "Alex Creates"
+                }
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -104,7 +112,7 @@ export default function WorkspaceOnboardingPage() {
           </CardContent>
 
           <CardFooter className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => router.back()}>
+            <Button type="button" variant="ghost" onClick={() => router.back()}>
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>

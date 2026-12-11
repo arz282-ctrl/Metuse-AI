@@ -171,7 +171,7 @@ export default function PublishingAndAnalyticsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <CalendarClock className="h-4 w-4 text-indigo-400" />
+            <CalendarClock className="h-4 w-4 text-[#F5F5F5]" />
             Content Queue ({items.length})
           </CardTitle>
           <CardDescription>

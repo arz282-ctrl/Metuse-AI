@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 @theme inline {
@@ -20,68 +20,89 @@
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
+  --radius-xl: 0.875rem;
 }
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
 }
 
-/* Mono icon grade: pure black page, white sheets, ash details (red kept for errors only).
-   Remapped hues use one readable mid-ash (#737373, ~4.7:1 on both black and white)
-   so shared status utilities stay legible on either surface. */
+/* Metuse Brand Design System — Ash & Dim White */
 :root {
-  --background: #000000;
-  --foreground: #fafafa;
-  --card: #ffffff;
-  --card-foreground: #0a0a0a;
-  --primary: #fafafa;
-  --primary-foreground: #0a0a0a;
-  --secondary: #e5e5e5;
-  --secondary-foreground: #0a0a0a;
-  --muted: #f5f5f5;
-  --muted-foreground: #525252;
-  --accent: #171717;
-  --accent-foreground: #fafafa;
-  --destructive: #ef4444;
-  --border: #d4d4d4;
-  --ring: #737373;
-}
-
-@theme {
-  --color-indigo-400: #a3a3a3;
-  --color-indigo-500: #737373;
-  --color-indigo-600: #737373;
-  --color-indigo-700: #737373;
-  --color-indigo-800: #737373;
-  --color-indigo-950: #737373;
-  --color-emerald-300: #a3a3a3;
-  --color-emerald-400: #a3a3a3;
-  --color-emerald-500: #737373;
-  --color-emerald-600: #737373;
-  --color-emerald-700: #737373;
-  --color-emerald-800: #737373;
-  --color-emerald-900: #737373;
-  --color-amber-400: #a3a3a3;
-  --color-amber-500: #737373;
-  --color-amber-600: #737373;
-  --color-amber-700: #737373;
-  --color-amber-900: #737373;
-  --color-amber-950: #737373;
-  --color-red-200: #fecaca;
-  --color-red-500: #ef4444;
-  --color-red-700: #dc2626;
-  --color-red-800: #b91c1c;
+  color-scheme: dark;
+  --background: #0b0c0c;
+  --foreground: #f5f5f5;
+  --surface-subtle: #131414;
+  --card: #1a1b1b;
+  --card-foreground: #f5f5f5;
+  --ash: #242525;
+  --ash-light: #343636;
+  --ash-muted: #464949;
+  --primary: #f5f5f5;
+  --primary-foreground: #0b0c0c;
+  --secondary: #242525;
+  --secondary-foreground: #f5f5f5;
+  --muted: #1f2121;
+  --muted-foreground: #9a9d9d;
+  --accent: #242525;
+  --accent-foreground: #f5f5f5;
+  --destructive: #e5484d;
+  --border: #2e3030;
+  --ring: #9a9d9d;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 * {
   border-color: var(--border);
 }
 
+html {
+  background-color: var(--background);
+  scroll-behavior: smooth;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system,
-    BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+.heading-tight {
+  letter-spacing: -0.04em;
+}
+
+h3,
+h4,
+.subtitle-tight {
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: rgba(245, 245, 245, 0.18);
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+  }
 }

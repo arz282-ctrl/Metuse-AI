@@ -62,7 +62,10 @@ function ConnectionsCallbackInner() {
         {error ? (
           <div className="space-y-3">
             <Alert variant="destructive">{error}</Alert>
-            <Link href="/connections" className="text-sm font-medium text-indigo-400 hover:underline">
+            <Link
+              href="/connections"
+              className="text-xs font-medium text-[#F5F5F5] underline-offset-4 hover:underline"
+            >
               Back to Connections
             </Link>
           </div>

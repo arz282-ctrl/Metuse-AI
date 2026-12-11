@@ -15,7 +15,7 @@ type RevealProps = {
   once?: boolean;
 };
 
-export function Reveal({ children, className, delay = 0, y = 24, once = true }: RevealProps) {
+export function Reveal({ children, className, delay = 0, y = 16, once = true }: RevealProps) {
   const reduceMotion = useReducedMotion();
   if (reduceMotion) {
     return <div className={className}>{children}</div>;
@@ -23,9 +23,9 @@ export function Reveal({ children, className, delay = 0, y = 24, once = true }: 
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once, margin: "-80px" }}
+      initial={{ opacity: 0, transform: `translateY(${y}px)` }}
+      whileInView={{ opacity: 1, transform: "translateY(0px)" }}
+      viewport={{ once, amount: 0.05 }}
       transition={{ duration: DUR_BASE, delay, ease: EASE_OUT }}
     >
       {children}

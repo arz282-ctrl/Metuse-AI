@@ -182,8 +182,10 @@ export default function MetaConnectionsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Meta Account Connections</h1>
-          <p className="text-sm text-neutral-400">
+          <h1 className="text-2xl font-semibold tracking-[-0.04em] text-[#F5F5F5]">
+            Meta Account Connections
+          </h1>
+          <p className="mt-0.5 text-sm text-[#9A9D9D]">
             Instagram API with Unified Login · Server-side encrypted secret references · Zero raw tokens in browser or Postgres.
           </p>
         </div>
@@ -201,7 +203,7 @@ export default function MetaConnectionsPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Link2 className="h-4 w-4 text-indigo-400" />
+              <Link2 className="h-4 w-4 text-[#F5F5F5]" />
               Connect via Meta Unified Login
             </CardTitle>
             <CardDescription>

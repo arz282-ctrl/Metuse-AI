@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/auth-context";
 import type { SocialProvider } from "@/lib/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/badge";
+import { MetuseLogo } from "@/components/ui/metuse-logo";
 
 function SocialCallbackInner({ provider }: { provider: SocialProvider }) {
   const router = useRouter();
@@ -34,36 +35,40 @@ function SocialCallbackInner({ provider }: { provider: SocialProvider }) {
         if (res.workspace_id) {
           setActiveWorkspaceId(res.workspace_id);
         }
-        // New social users land on Connections to grant business asset access;
-        // returning users go straight to the dashboard.
         router.replace(res.is_new_user ? "/connections" : "/dashboard");
       } catch (err) {
-        setError(
-          err instanceof ApiClientError ? err.message : "Social sign-in failed."
-        );
+        setError(err instanceof ApiClientError ? err.message : "Social sign-in failed.");
       }
     })();
   }, [params, provider, refreshSession, router, setActiveWorkspaceId]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Completing {provider === "meta" ? "Meta" : "Google"} sign-in…</CardTitle>
-          <CardDescription>Exchanging the authorization code server-side.</CardDescription>
+    <div className="flex min-h-screen items-center justify-center bg-[#0B0C0C] px-4 py-12">
+      <Card className="w-full max-w-sm">
+        <CardHeader className="space-y-4">
+          <MetuseLogo />
+          <div>
+            <CardTitle>Completing {provider === "meta" ? "Meta" : "Google"} sign-in…</CardTitle>
+            <CardDescription className="mt-1">
+              Exchanging authorization credentials securely.
+            </CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
           {error ? (
             <div className="space-y-3">
               <Alert variant="destructive">{error}</Alert>
-              <Link href="/login" className="text-sm font-medium text-indigo-400 hover:underline">
-                Back to sign in
+              <Link
+                href="/login"
+                className="inline-block text-xs font-medium text-[#F5F5F5] underline-offset-4 hover:underline"
+              >
+                Return to sign in
               </Link>
             </div>
           ) : (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Verifying with Metuse API…
+            <div className="flex items-center gap-2 text-xs text-[#9A9D9D]">
+              <Loader2 className="h-4 w-4 animate-spin text-[#F5F5F5]" />
+              Verifying session…
             </div>
           )}
         </CardContent>
@@ -76,9 +81,9 @@ export function SocialCallback({ provider }: { provider: SocialProvider }) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-background px-4">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" />
+        <div className="flex min-h-screen items-center justify-center bg-[#0B0C0C] px-4">
+          <div className="flex items-center gap-2 text-xs text-[#9A9D9D]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#F5F5F5]" />
             Loading…
           </div>
         </div>

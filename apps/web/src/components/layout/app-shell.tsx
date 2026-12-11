@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bot,
   Building2,
   CalendarClock,
+  ChevronDown,
   Clapperboard,
   Film,
   FolderKanban,
@@ -15,30 +16,60 @@ import {
   LogOut,
   Megaphone,
   Menu,
-  PlusCircle,
+  Plus,
+  Search,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { MetuseLogo } from "@/components/ui/metuse-logo";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-  { href: "/clients", label: "Clients", icon: Users },
-  { href: "/jobs", label: "AI Workers", icon: FolderKanban },
-  { href: "/ai", label: "AI Runtime", icon: Bot },
-  { href: "/video", label: "Video Studio", icon: Film },
-  { href: "/studio", label: "Cloud Studio", icon: Clapperboard },
-  { href: "/connections", label: "Connections", icon: Link2 },
-  { href: "/publishing", label: "Publishing", icon: CalendarClock },
-  { href: "/ads", label: "Ads Ops", icon: Megaphone },
-  { href: "/onboarding/workspace", label: "New Workspace", icon: Building2 },
-  { href: "/onboarding/client", label: "New Client", icon: PlusCircle },
+interface NavItem {
+  readonly href: string;
+  readonly label: string;
+  readonly icon: React.ComponentType<{ className?: string }>;
+}
+
+const NAV_GROUPS: ReadonlyArray<{ readonly heading: string; readonly items: readonly NavItem[] }> = [
+  {
+    heading: "Workspace",
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/clients", label: "Clients", icon: Users },
+    ],
+  },
+  {
+    heading: "AI & Studio",
+    items: [
+      { href: "/ai", label: "AI Runtime", icon: Bot },
+      { href: "/jobs", label: "Specialists", icon: FolderKanban },
+      { href: "/video", label: "Video Studio", icon: Film },
+      { href: "/studio", label: "Cloud Editor", icon: Clapperboard },
+    ],
+  },
+  {
+    heading: "Growth & Meta",
+    items: [
+      { href: "/publishing", label: "Publishing", icon: CalendarClock },
+      { href: "/ads", label: "Ads Ops", icon: Megaphone },
+      { href: "/connections", label: "Connections", icon: Link2 },
+    ],
+  },
 ];
+
+function getInitials(nameOrEmail?: string | null): string {
+  const raw = (nameOrEmail ?? "").trim();
+  if (!raw) return "M";
+  const parts = raw.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return raw.slice(0, 2).toUpperCase();
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -46,6 +77,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, workspaces, activeWorkspace, setActiveWorkspaceId, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [navFilter, setNavFilter] = useState("");
+
+  const currentPageLabel = useMemo(() => {
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (pathname === item.href || pathname.startsWith(`${item.href}/`)) {
+          return item.label;
+        }
+      }
+    }
+    if (pathname.startsWith("/onboarding/workspace")) return "New Workspace";
+    if (pathname.startsWith("/onboarding/client")) return "Onboard Client";
+    return "Workspace";
+  }, [pathname]);
+
+  const filteredGroups = useMemo(() => {
+    const q = navFilter.trim().toLowerCase();
+    if (!q) return NAV_GROUPS;
+    return NAV_GROUPS.map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.label.toLowerCase().includes(q)),
+    })).filter((group) => group.items.length > 0);
+  }, [navFilter]);
 
   async function handleSignOut() {
     setSigningOut(true);
@@ -57,106 +111,127 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  const initials = getInitials(user?.full_name || user?.email);
+
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between px-2">
-          <Link href="/dashboard" className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-neutral-900 text-white shadow-sm">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <p className="text-sm font-semibold tracking-tight">Metuse AI</p>
-              <p className="text-[11px] text-muted-foreground">Agency OS · Durable Runtime</p>
-            </div>
+      <div className="space-y-5">
+        <div className="flex items-center justify-between px-1.5">
+          <Link href="/dashboard" className="cursor-pointer" onClick={() => setMobileOpen(false)}>
+            <MetuseLogo subtitle="Operations" />
           </Link>
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            className="rounded-md p-1 text-muted-foreground hover:bg-neutral-200 lg:hidden"
+            className="cursor-pointer rounded-lg p-1.5 text-[#9A9D9D] transition-colors hover:bg-[#242525] hover:text-[#F5F5F5] lg:hidden"
             aria-label="Close navigation"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-1.5 px-2">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-            Active Workspace
-          </p>
-          {workspaces.length > 0 ? (
-            <select
-              aria-label="Select workspace"
-              value={activeWorkspace?.workspace_id ?? ""}
-              onChange={(e) => setActiveWorkspaceId(e.target.value)}
-              className="w-full rounded-md border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        {/* Workspace Switcher */}
+        <div className="space-y-1.5 px-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-[#9A9D9D]">Workspace</span>
+            <Link
+              href="/onboarding/workspace"
+              onClick={() => setMobileOpen(false)}
+              className="inline-flex cursor-pointer items-center gap-0.5 text-[11px] font-medium text-[#9A9D9D] transition-colors hover:text-[#F5F5F5]"
             >
-              {workspaces.map((ws) => (
-                <option key={ws.workspace_id} value={ws.workspace_id}>
-                  {ws.workspace_name} ({ws.workspace_type})
-                </option>
-              ))}
-            </select>
+              <Plus className="h-3 w-3" />
+              New
+            </Link>
+          </div>
+          {workspaces.length > 0 ? (
+            <div className="relative">
+              <select
+                aria-label="Select workspace"
+                value={activeWorkspace?.workspace_id ?? ""}
+                onChange={(e) => setActiveWorkspaceId(e.target.value)}
+                className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-[#2E3030] bg-[#1A1B1B] pl-3 pr-8 text-xs font-medium text-[#F5F5F5] transition-colors hover:border-[#343636] focus:border-[#9A9D9D] focus:outline-none"
+              >
+                {workspaces.map((ws) => (
+                  <option key={ws.workspace_id} value={ws.workspace_id}>
+                    {ws.workspace_name} · {ws.workspace_type}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden
+                className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9A9D9D]"
+              />
+            </div>
           ) : (
             <Link
               href="/onboarding/workspace"
-              className="block rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:border-primary hover:text-foreground"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-[#343636] bg-[#1A1B1B]/60 px-3 py-2 text-xs font-medium text-[#9A9D9D] transition-colors hover:border-[#9A9D9D] hover:text-[#F5F5F5]"
             >
-              + Create first workspace
+              <Building2 className="h-3.5 w-3.5" />
+              Create workspace
             </Link>
           )}
         </div>
 
-        <nav className="space-y-1 px-1" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-neutral-900/10 text-neutral-900"
-                    : "text-muted-foreground hover:bg-neutral-200 hover:text-neutral-900"
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+        {/* Grouped Minimal Navigation */}
+        <nav className="space-y-4 px-1" aria-label="Primary navigation">
+          {filteredGroups.map((group) => (
+            <div key={group.heading} className="space-y-1">
+              <p className="px-2.5 text-[10px] font-medium uppercase tracking-[0.08em] text-[#6C7070]">
+                {group.heading}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150",
+                        active
+                          ? "bg-[#242525] text-[#F5F5F5]"
+                          : "text-[#9A9D9D] hover:bg-[#1A1B1B] hover:text-[#F5F5F5]"
+                      )}
+                    >
+                      <Icon
+                        className={cn(
+                          "h-4 w-4 shrink-0",
+                          active ? "text-[#F5F5F5]" : "text-[#9A9D9D]"
+                        )}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
-
-        <div className="mx-2 rounded-lg border border-border bg-secondary/40 p-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-            <span>Durable AI Runtime Active</span>
-          </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-            Durable Sessions, SSE Replay, Approval Gates, Workers, Video Studio, Meta Login & Ads Ops.
-          </p>
-        </div>
       </div>
 
-      <div className="space-y-3 border-t border-border pt-4">
-        <div className="flex items-center justify-between px-2">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-medium text-foreground">
+      {/* Footer Account Block */}
+      <div className="space-y-2.5 border-t border-[#2E3030] pt-3.5">
+        <div className="flex items-center gap-2.5 px-1.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#343636] bg-[#242525] text-xs font-semibold text-[#F5F5F5]">
+            {initials}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-medium text-[#F5F5F5]">
               {user?.full_name || user?.email}
             </p>
-            <p className="truncate text-[11px] text-muted-foreground">{user?.email}</p>
+            <p className="truncate text-[11px] text-[#9A9D9D]">
+              {activeWorkspace?.role_name?.replace(/_/g, " ") ?? "member"}
+            </p>
           </div>
-          <Badge variant="outline" className="shrink-0 text-[10px]">
-            {activeWorkspace?.role_name ?? "member"}
-          </Badge>
         </div>
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="w-full justify-start"
+          className="w-full justify-start text-xs"
           onClick={handleSignOut}
           disabled={signingOut}
         >
@@ -168,20 +243,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
+    <div className="flex min-h-screen bg-[#0B0C0C] text-[#F5F5F5]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-border bg-card/70 p-4 lg:block">
-        {sidebarContent}
+      <aside className="hidden w-60 shrink-0 border-r border-[#2E3030] bg-[#121313] p-3.5 lg:block">
+        <div className="sticky top-3.5 h-[calc(100vh-1.75rem)]">{sidebarContent}</div>
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-border bg-card p-4">
+          <aside className="relative z-10 w-64 max-w-[85vw] border-r border-[#2E3030] bg-[#121313] p-3.5">
             {sidebarContent}
           </aside>
         </div>
@@ -189,37 +264,67 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/85 px-4 backdrop-blur-md lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[#2E3030] bg-[#0B0C0C]/88 px-4 backdrop-blur-md lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="rounded-md p-1.5 text-neutral-400 hover:bg-neutral-800 lg:hidden"
+              className="cursor-pointer rounded-lg p-1.5 text-[#9A9D9D] transition-colors hover:bg-[#242525] hover:text-[#F5F5F5] lg:hidden"
               aria-label="Open navigation"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2 text-sm">
-              <span className="font-medium text-foreground">
-                {activeWorkspace ? activeWorkspace.workspace_name : "Workspace Setup"}
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="truncate text-[#9A9D9D]">
+                {activeWorkspace ? activeWorkspace.workspace_name : "Setup"}
               </span>
-              {activeWorkspace && (
-                <Badge variant="secondary" className="capitalize">
-                  {activeWorkspace.workspace_type}
-                </Badge>
-              )}
+              <span className="text-[#464949]">/</span>
+              <span className="truncate font-medium text-[#F5F5F5]">{currentPageLabel}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Badge variant="success" className="hidden sm:inline-flex">
-              <ShieldCheck className="mr-1 h-3 w-3" />
+          <div className="flex items-center gap-2.5">
+            <div className="relative hidden md:block">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#6C7070]"
+              />
+              <input
+                type="search"
+                value={navFilter}
+                onChange={(e) => setNavFilter(e.target.value)}
+                placeholder="Filter modules..."
+                aria-label="Filter navigation modules"
+                className="h-8 w-44 rounded-lg border border-[#2E3030] bg-[#1A1B1B] pl-8 pr-2.5 text-xs text-[#F5F5F5] placeholder:text-[#6C7070] transition-colors focus:border-[#464949] focus:outline-none"
+              />
+            </div>
+
+            {activeWorkspace ? (
+              <Link href="/onboarding/client" className="hidden sm:inline-flex">
+                <Button variant="secondary" size="sm">
+                  <Plus className="h-3.5 w-3.5" />
+                  Client
+                </Button>
+              </Link>
+            ) : null}
+
+            <Badge variant="outline" className="hidden sm:inline-flex">
+              <ShieldCheck className="h-3 w-3 text-[#F5F5F5]" />
               RLS Isolated
             </Badge>
+
+            <span
+              aria-hidden
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-[#343636] bg-[#242525] text-[11px] font-semibold text-[#F5F5F5]"
+            >
+              {initials}
+            </span>
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          {children}
+        </main>
       </div>
     </div>
   );

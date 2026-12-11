@@ -254,8 +254,10 @@ export default function CloudStudioPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Cloud Studio & Approvals</h1>
-          <p className="text-sm text-neutral-400">
+          <h1 className="text-2xl font-semibold tracking-[-0.04em] text-[#F5F5F5]">
+            Cloud Editor & Approvals
+          </h1>
+          <p className="mt-0.5 text-sm text-[#9A9D9D]">
             Backend timeline editing, Ucuts/FFmpeg isolated rendering, automated Media QA, and version-bound sign-off.
           </p>
         </div>
@@ -278,7 +280,7 @@ export default function CloudStudioPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <Scissors className="h-4 w-4 text-indigo-400" />
+              <Scissors className="h-4 w-4 text-[#F5F5F5]" />
               Project & Timeline Plan
             </CardTitle>
             <CardDescription>
